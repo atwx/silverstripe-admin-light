@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue';
-import { post, PagePicker, Unsupported } from 'admin-light';
+import { draftChanged, post, PagePicker, Unsupported } from 'admin-light';
 
 /*
  * Edits a has_one Link like the React LinkField: the link record is saved
@@ -62,6 +62,7 @@ async function save(type = draft.type) {
     });
     link.value = result.link;
     emit('update:modelValue', result.link?.id || null);
+    draftChanged();
     editing.value = false;
   } catch (e) {
     error.value = e.message;

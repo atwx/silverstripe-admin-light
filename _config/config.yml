@@ -41,6 +41,3 @@ Atwx\AdminLight\Control\AdminLight:
 Atwx\AdminLight\Forms\SchemaBuilder:
   extensions:
     - Atwx\AdminLight\Elemental\ElementalSchemaExtension
-# Elemental's own text block is edited inline in the document flow.
-DNADesign\Elemental\Models\ElementContent:
-  admin_light_inline: HTML

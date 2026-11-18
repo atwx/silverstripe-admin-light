@@ -20,7 +20,7 @@
 
 html, body { height: 100%; margin: 0; }
 /* The shell manages its own scroll areas (tree, editor). */
-body { overflow: hidden; }
+html, body { overflow: hidden; }
 
 body {
   background: var(--al-bg);
@@ -35,8 +35,12 @@ a { color: var(--al-accent); }
 .al-app {
   display: grid;
   grid-template-columns: minmax(240px, 320px) 1fr;
-  grid-template-rows: 48px 1fr;
+  /* minmax(0, …): rows never grow past the window, the panes scroll instead. */
+  grid-template-rows: 48px minmax(0, 1fr);
   height: 100vh;
+  overflow: hidden;
+  /* Containing block for absolutely positioned helpers (visually hidden labels). */
+  position: relative;
 }
 
 /* Top bar */
@@ -121,7 +125,13 @@ a { color: var(--al-accent); }
 .al-badge--fluentinvisible { background: #fdecea; color: var(--al-danger); border-color: #f5c2bd; }
 
 /* Editor */
-.al-main { min-height: 0; overflow: auto; container-type: inline-size; }
+.al-work { min-height: 0; display: flex; }
+.al-main { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; container-type: inline-size; }
+.al-work.is-preview-only .al-main { display: none; }
+.al-preview { flex: 1 1 0; min-width: 0; position: relative; display: flex; justify-content: center; padding: 12px; background: #e6eaef; border-left: 1px solid var(--al-border); overflow: hidden; }
+.al-preview__stage { height: 100%; overflow: hidden; }
+.al-preview__frame { display: block; border: 0; background: #fff; transform-origin: 0 0; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+.al-preview__loading { position: absolute; top: 16px; right: 20px; margin: 0; padding: 4px 10px; border-radius: 12px; background: var(--al-surface); color: var(--al-muted); font-size: 12px; }
 .al-editor { max-width: 1036px; padding: 20px 28px 0; min-height: 100%; display: flex; flex-direction: column; }
 .al-editor > .al-form { flex: 1 0 auto; }
 .al-editor__header { margin-bottom: 16px; }
@@ -210,7 +220,8 @@ textarea.al-input { resize: vertical; }
 .al-empty { padding: 40px 28px; color: var(--al-muted); }
 
 @media (max-width: 760px) {
-  .al-app { grid-template-columns: 1fr; grid-template-rows: 48px 40vh 1fr; }
+  .al-app { grid-template-columns: 1fr; grid-template-rows: 48px 40vh minmax(0, 1fr); }
+  .al-work.is-preview-split .al-preview { display: none; }
   .al-sidebar { border-right: 0; border-bottom: 1px solid var(--al-border); }
   .al-field { grid-template-columns: 1fr; }
   .al-field--checkbox > * { grid-column: 1; }

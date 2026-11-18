@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { FieldNodes, get, post, provideFormState, resolveField, useFormState } from 'admin-light';
+import { FieldNodes, get, post, provideFormState, resolveField, state, useFormState } from 'admin-light';
 
 /*
  * One Elemental block: header with type, title, state and actions; the
@@ -101,6 +101,30 @@ async function action(name) {
   }
 }
 
+const root = ref(null);
+const selected = computed(() => state.blockFromEditor?.id === props.element.id || state.blockFromPreview?.id === props.element.id);
+
+/** Working in this block: show it in the preview. */
+function select() {
+  if (state.blockFromEditor?.id !== props.element.id) {
+    state.blockFromEditor = { id: props.element.id, at: Date.now() };
+  }
+}
+
+// Clicked in the preview: bring the block into view here.
+watch(() => state.blockFromPreview, (value) => {
+  if (value?.id !== props.element.id) {
+    return;
+  }
+  if (!inlineName.value) {
+    expanded.value = true;
+  }
+  root.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (inlineName.value) {
+    root.value?.querySelector('.ProseMirror')?.focus({ preventScroll: true });
+  }
+});
+
 function toggle() {
   expanded.value = !expanded.value;
 }
@@ -126,7 +150,7 @@ onBeforeUnmount(() => unregister?.());
 </script>
 
 <template>
-  <section class="al-block" :class="['is-' + element.state, { 'is-inline': inlineName, 'is-expanded': expanded, 'is-dirty': loaded && form.dirty.value }]">
+  <section ref="root" class="al-block" :class="['is-' + element.state, { 'is-inline': inlineName, 'is-expanded': expanded, 'is-dirty': loaded && form.dirty.value, 'is-selected': selected }]" @focusin="select" @click="select">
     <header class="al-block__head">
       <span
         v-if="editable"

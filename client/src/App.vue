@@ -1,8 +1,9 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { boot, pageLink, state, withLocale } from './api.js';
+import { boot, pageLink, state, withLocale, writePref } from './api.js';
 import PageTree from './components/PageTree.vue';
 import PageEditor from './components/PageEditor.vue';
+import PreviewPane from './components/PreviewPane.vue';
 
 const tree = ref(null);
 const editor = ref(null);
@@ -42,6 +43,16 @@ function changeLocale(event) {
   window.history.replaceState({ id: state.currentId }, '', state.currentId ? pageLink(state.currentId) : `${boot.base}?l=${state.locale}`);
 }
 
+function setPreview(mode) {
+  state.preview = mode;
+  writePref('preview', mode);
+}
+
+function setDevice(device) {
+  state.device = device;
+  writePref('device', device);
+}
+
 function onPopState() {
   state.currentId = fromLocation();
   tree.value?.select(state.currentId);
@@ -76,15 +87,24 @@ onBeforeUnmount(() => {
           <option v-for="locale in boot.locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
         </select>
       </label>
+      <div class="al-segments al-segments--small" role="group" aria-label="Preview">
+        <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>
+      </div>
+      <div v-if="state.preview !== 'off'" class="al-segments al-segments--small" role="group" aria-label="Device width">
+        <button v-for="[device, label] in [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['mobile', 'Mobile']]" :key="device" type="button" :aria-pressed="state.device === device" :class="{ 'is-active': state.device === device }" @click="setDevice(device)">{{ label }}</button>
+      </div>
       <a class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
       <span v-if="boot.member" class="al-member">{{ boot.member }}</span>
     </header>
     <aside class="al-sidebar" aria-label="Pages">
       <PageTree ref="tree" @open="open" />
     </aside>
-    <main class="al-main">
-      <PageEditor v-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
-      <p v-else class="al-empty">Select a page in the tree.</p>
-    </main>
+    <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
+      <main class="al-main">
+        <PageEditor v-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
+        <p v-else class="al-empty">Select a page in the tree.</p>
+      </main>
+      <PreviewPane v-if="state.currentId && state.preview !== 'off' && state.previewUrl" />
+    </div>
   </div>
 </template>

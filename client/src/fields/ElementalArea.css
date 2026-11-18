@@ -30,3 +30,4 @@
 .al-block__form { padding: 0 16px 8px; border-top: 1px solid var(--al-border); }
 .al-block__form .al-tabs { margin: 0 -16px 12px; padding: 0 8px; }
 .al-btn--danger { background: var(--al-danger); border-color: var(--al-danger); color: #fff; }
+.al-block.is-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--al-accent) 35%, transparent); }

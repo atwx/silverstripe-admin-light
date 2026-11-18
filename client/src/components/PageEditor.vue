@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { get, post, pageLink, state, withLocale } from '../api.js';
+import { draftChanged, get, post, pageLink, state, withLocale } from '../api.js';
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
 
@@ -29,6 +29,7 @@ defineExpose({ dirty });
 
 function apply(data) {
   payload.value = data;
+  state.previewUrl = data.record?.previewLink || null;
   form.apply(data);
   error.value = form.generalError.value;
 }
@@ -65,6 +66,7 @@ async function submit(action) {
     if (!data.errors) {
       notice.value = data.message || '';
       savedAt.value = Date.now();
+      draftChanged();
       emit('saved', data.node);
     }
   } catch (e) {

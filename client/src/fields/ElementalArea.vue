@@ -1,6 +1,6 @@
 <script setup>
 import { inject, onMounted, ref, watch } from 'vue';
-import { get, post, state } from 'admin-light';
+import { draftChanged, get, post, state } from 'admin-light';
 import ElementBlock from './ElementBlock.vue';
 
 const props = defineProps({
@@ -44,6 +44,7 @@ async function add(type, position) {
     const data = await post(`/area/${areaId}/add`, { ClassName: type.class, Position: position });
     elements.value = data.elements;
     openId.value = data.added;
+    draftChanged();
   } catch (e) {
     error.value = e.message;
   }
@@ -58,11 +59,13 @@ function updated(summary) {
 
 function removed(id) {
   elements.value = elements.value.filter((element) => element.id !== id);
+  draftChanged();
 }
 
 async function duplicated(id) {
   openId.value = id;
   await load();
+  draftChanged();
 }
 
 // Drag & drop by the block handle.
@@ -95,6 +98,7 @@ async function drop() {
   elements.value = list;
   try {
     elements.value = (await post(`/area/${areaId}/sort`, { IDs: list.map((element) => element.id) })).elements;
+    draftChanged();
   } catch (e) {
     error.value = e.message;
     load();

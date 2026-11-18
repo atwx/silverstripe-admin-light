@@ -4,10 +4,40 @@ import { reactive } from 'vue';
 export const boot = JSON.parse(document.getElementById('admin-light-boot')?.textContent || '{}');
 
 /** Shared client state: current locale and page. */
+function readPref(key, fallback) {
+  try {
+    return window.localStorage.getItem(`admin-light.${key}`) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writePref(key, value) {
+  try {
+    window.localStorage.setItem(`admin-light.${key}`, value);
+  } catch {
+    // Private mode etc.: the preference is just not remembered.
+  }
+}
+
 export const state = reactive({
   locale: boot.locale || null,
   currentId: null,
+  // Preview: off | split | only; device: desktop | tablet | mobile
+  preview: readPref('preview', 'off'),
+  device: readPref('device', 'desktop'),
+  previewUrl: null,
+  // Bumped whenever the draft changed on the server; the preview reloads.
+  previewVersion: 0,
+  // Block selected in the editor / clicked in the preview: { id, at }
+  blockFromEditor: null,
+  blockFromPreview: null,
 });
+
+/** Tell the preview that the draft changed. */
+export function draftChanged() {
+  state.previewVersion++;
+}
 
 function url(path, params = {}) {
   const target = new URL(boot.api + path, window.location.origin);

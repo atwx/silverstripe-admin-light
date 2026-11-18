@@ -14,12 +14,15 @@ use SilverStripe\Control\Director;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\Core\Manifest\ModuleResourceLoader;
+use SilverStripe\Forms\CompositeField;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\Form;
 use SilverStripe\Model\ArrayData;
 use SilverStripe\ORM\FieldType\DBField;
 use SilverStripe\Core\Validation\ValidationException;
 use SilverStripe\Forms\Schema\FormSchema;
+use SilverStripe\Forms\Tab;
+use SilverStripe\Forms\TabSet;
 use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\Security\Permission;
@@ -203,9 +206,31 @@ class AdminLight extends Controller
     protected function buildForm(SiteTree $record, string $which): Form
     {
         $fields = $which === 'settings' ? $record->getSettingsFields() : $record->getCMSFields();
+        if ($which !== 'settings') {
+            $this->moveMetadataToTab($fields);
+        }
         $form = $this->dataForm($record, $fields, 'EditForm');
         $this->extend('updateEditForm', $form, $record, $which);
         return $form;
+    }
+
+    /**
+     * SiteTree puts the meta fields into a collapsed "Metadata" group at the end of
+     * the main tab. Give them a tab of their own (after the main tab) instead.
+     */
+    protected function moveMetadataToTab(FieldList $fields): void
+    {
+        $group = $fields->fieldByName('Root.Main.Metadata');
+        $root = $fields->fieldByName('Root');
+        if (!$group instanceof CompositeField || !$root instanceof TabSet) {
+            return;
+        }
+        $fields->removeByName('Metadata');
+        $tab = Tab::create('Metadata', $group->Title());
+        $root->insertAfter('Main', $tab);
+        foreach ($group->getChildren() as $child) {
+            $tab->push($child);
+        }
     }
 
     /**
@@ -302,6 +327,8 @@ class AdminLight extends Controller
                 'className' => $record->ClassName,
                 'path' => $index->has($id) ? array_map(fn (int $p): array => ['id' => $p, 'title' => $index->title($p)], $index->path($id)) : [],
                 'link' => $record->Link(),
+                // Draft of the current locale, like the classic admin's preview.
+                'previewLink' => Controller::join_links($record->PreviewLink(), '?stage=Stage&CMSPreview=1'),
                 'classicLink' => $this->classicLink('edit/show/' . $id),
                 'flags' => array_map(fn (string $key, array $f): array => ['key' => $key] + $f, array_keys($flags), $flags),
                 'canEdit' => (bool) $record->canEdit(),

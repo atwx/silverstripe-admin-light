@@ -12,6 +12,7 @@ classic `/admin`. Not feature complete.
   default export is a Vue component and registers it in YAML. Shared libraries (`vue`,
   `wunderbaum`, `admin-light`) come from one import map, so modules build independently
   (or need no build at all).
+- The page's "Metadata" group (meta description, custom meta tags) gets its own tab.
 - Fluent: locale switcher, localised titles and status flags in the tree.
 - Elemental: blocks as one document (see below). Blocks stay Elemental DataObjects.
 - Tiptap (ProseMirror) instead of TinyMCE for `HTMLEditorField`, storing the same HTML
@@ -76,13 +77,25 @@ The page's `ElementalAreaField` becomes a document: blocks one below the other, 
 delete. Each block's form is its own `getCMSFields()`; "Save"/"Publish" on the page save
 all changed blocks first, publishing goes through the page's ownership as usual.
 
-Text blocks are edited **inline** in the flow, the rest of their fields sits under
-"Settings". Opt in per block class:
+All blocks show a header with a summary and expand to their form. A block can opt in to
+show one field **inline** in the flow (the rest of its fields then sits under "Settings").
+This is off by default for consistency:
 
 ```yaml
 App\Elements\TextElement:
   admin_light_inline: Content
 ```
+
+### Preview
+
+"Split" / "Preview" in the top bar show the page's draft (`PreviewLink()?stage=Stage`, current
+locale) next to or instead of the editor, at desktop, tablet or mobile width (scaled to fit).
+It reloads after every save or block change and keeps its scroll position. Blocks are linked
+both ways via Elemental's anchors (`#e123`): working in a block scrolls the preview to it,
+clicking a block in the preview opens it in the editor. Links in the preview do not navigate.
+The iframe is same-origin, so this needs no script in the frontend.
+
+Not yet: live preview of unsaved changes.
 
 ### Conditional fields
 
