@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue';
-import { draftChanged, post, PagePicker, Unsupported } from 'admin-light';
+import { draftChanged, Modal, post, PagePicker, Unsupported } from 'admin-light';
 
 /*
  * Edits a has_one Link like the React LinkField: the link record is saved
@@ -76,7 +76,7 @@ async function save(type = draft.type) {
   <Unsupported v-if="data.kind !== 'link'" :field="field" />
   <p v-else-if="!data.owner?.id" class="al-hint">Save first to add a link.</p>
   <div v-else class="al-linkf">
-    <div v-if="!editing" class="al-linkf__current">
+    <div class="al-linkf__current">
       <template v-if="link">
         <span class="al-badge">{{ link.typeTitle }}</span>
         <strong>{{ link.title }}</strong>
@@ -88,25 +88,28 @@ async function save(type = draft.type) {
         <button v-if="link" type="button" class="al-btn al-btn--small al-btn--quiet" :disabled="busy" @click="save('none')">Remove</button>
       </span>
     </div>
+    <p v-if="error && !editing" class="al-message al-message--error">{{ error }}</p>
 
-    <form v-else class="al-linkf__form" @submit.prevent="save()">
-      <div class="al-segments al-segments--small" role="tablist">
-        <button v-for="[key, label] in TYPES" :key="key" type="button" role="tab" :aria-selected="draft.type === key" :class="{ 'is-active': draft.type === key }" @click="draft.type = key">{{ label }}</button>
-      </div>
-      <template v-if="draft.type === 'sitetree'">
-        <p class="al-hint">{{ draft.pageTitle ? 'Page: ' + draft.pageTitle : 'Choose a page' }}</p>
-        <PagePicker class="al-linkf__picker" :selected-id="draft.pageId" @select="(page) => { draft.pageId = page.id; draft.pageTitle = page.title; }" @close="editing = false" />
+    <Modal :open="editing" :title="link ? 'Edit link' : 'Add link'" @close="editing = false">
+      <form :id="field.id + '_linkform'" class="al-linkf__form" @submit.prevent="save()">
+        <div class="al-segments al-segments--small" role="tablist">
+          <button v-for="[key, label] in TYPES" :key="key" type="button" role="tab" :aria-selected="draft.type === key" :class="{ 'is-active': draft.type === key }" @click="draft.type = key">{{ label }}</button>
+        </div>
+        <template v-if="draft.type === 'sitetree'">
+          <p class="al-hint">{{ draft.pageTitle ? 'Page: ' + draft.pageTitle : 'Choose a page' }}</p>
+          <PagePicker class="al-linkf__picker" height="300px" :selected-id="draft.pageId" @select="(page) => { draft.pageId = page.id; draft.pageTitle = page.title; }" @close="editing = false" />
+        </template>
+        <input v-else-if="draft.type === 'external'" v-model="draft.externalUrl" class="al-input" type="url" placeholder="https://…" aria-label="URL">
+        <input v-else-if="draft.type === 'email'" v-model="draft.email" class="al-input" type="email" placeholder="name@example.com" aria-label="E-mail">
+        <input v-else v-model="draft.phone" class="al-input" type="tel" placeholder="+49 …" aria-label="Phone">
+        <input v-model="draft.linkText" class="al-input" type="text" placeholder="Link text (optional)" aria-label="Link text">
+        <label class="al-check"><input v-model="draft.openInNew" type="checkbox"> Open in new window</label>
+        <p v-if="error" class="al-message al-message--error">{{ error }}</p>
+      </form>
+      <template #actions>
+        <button type="button" class="al-btn al-btn--quiet" @click="editing = false">Cancel</button>
+        <button type="submit" :form="field.id + '_linkform'" class="al-btn al-btn--primary" :disabled="busy">{{ busy ? 'Saving…' : 'Save link' }}</button>
       </template>
-      <input v-else-if="draft.type === 'external'" v-model="draft.externalUrl" class="al-input" type="url" placeholder="https://…" aria-label="URL">
-      <input v-else-if="draft.type === 'email'" v-model="draft.email" class="al-input" type="email" placeholder="name@example.com" aria-label="E-mail">
-      <input v-else v-model="draft.phone" class="al-input" type="tel" placeholder="+49 …" aria-label="Phone">
-      <input v-model="draft.linkText" class="al-input" type="text" placeholder="Link text (optional)" aria-label="Link text">
-      <label class="al-check"><input v-model="draft.openInNew" type="checkbox"> Open in new window</label>
-      <div class="al-linkf__actions">
-        <button type="submit" class="al-btn al-btn--small al-btn--primary" :disabled="busy">{{ busy ? 'Saving…' : 'Save link' }}</button>
-        <button type="button" class="al-btn al-btn--small al-btn--quiet" @click="editing = false">Cancel</button>
-      </div>
-    </form>
-    <p v-if="error" class="al-message al-message--error">{{ error }}</p>
+    </Modal>
   </div>
 </template>

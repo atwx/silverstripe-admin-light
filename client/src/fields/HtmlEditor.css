@@ -13,10 +13,8 @@
 .al-rte__content .ProseMirror a { color: var(--al-accent); text-decoration: underline; }
 .al-rte__content .ProseMirror a[href^="[sitetree_link"] { text-decoration-style: dotted; }
 .al-rte__content .ProseMirror blockquote { margin: 0 0 1em; padding-left: 12px; border-left: 3px solid var(--al-border); color: var(--al-muted); }
-.al-rte__link { padding: 8px 10px; border-bottom: 1px solid var(--al-border); display: grid; gap: 8px; }
-.al-rte__picker { height: 260px; border: 1px solid var(--al-border); border-radius: var(--al-radius); }
+.al-rte__picker { border: 1px solid var(--al-border); border-radius: var(--al-radius); }
 .al-rte__url { display: flex; gap: 6px; }
-.al-rte__linkactions { display: flex; gap: 6px; }
 
 /* Inline in the block editor: looks like part of the page. */
 .al-rte--inline { border-color: transparent; background: transparent; }

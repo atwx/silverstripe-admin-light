@@ -8,7 +8,11 @@ import { get } from '../api.js';
  * Opens at the selected page with its siblings visible.
  * Emits select({ id, title, path }) and close.
  */
-const props = defineProps({ selectedId: { type: [Number, String], default: null } });
+const props = defineProps({
+  selectedId: { type: [Number, String], default: null },
+  // Inline, because Wunderbaum's own "div.wunderbaum { height: 100% }" wins over classes.
+  height: { type: String, default: '320px' },
+});
 const emit = defineEmits(['select', 'close']);
 const element = ref(null);
 let tree = null;
@@ -76,5 +80,5 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="element" class="al-pagepicker"></div>
+  <div ref="element" class="al-pagepicker" :style="{ height }"></div>
 </template>

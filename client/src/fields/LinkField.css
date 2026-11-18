@@ -1,4 +1,4 @@
 .al-linkf__current { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 4px; }
 .al-linkf__actions { display: flex; gap: 6px; }
-.al-linkf__form { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--al-border); border-radius: var(--al-radius); }
-.al-linkf__picker { height: 240px; border: 1px solid var(--al-border); border-radius: var(--al-radius); }
+.al-linkf__form { display: grid; gap: 10px; }
+.al-linkf__picker { border: 1px solid var(--al-border); border-radius: var(--al-radius); }

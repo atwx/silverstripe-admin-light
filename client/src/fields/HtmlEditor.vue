@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
-import { get, PagePicker } from 'admin-light';
+import { get, PagePicker, Modal } from 'admin-light';
 
 /*
  * Tiptap editor for HTMLEditorField. Stores HTML like TinyMCE did, including
@@ -135,24 +135,26 @@ onBeforeUnmount(() => editor.value?.destroy());
       <button type="button" title="Redo (Ctrl+Shift+Z)" :disabled="!editor.can().redo()" @click="run((c) => c.redo())">↷</button>
     </div>
 
-    <div v-if="linkPanel" class="al-rte__link">
-      <div class="al-segments al-segments--small">
-        <button type="button" :class="{ 'is-active': linkPanel.mode === 'page' }" @click="linkPanel.mode = 'page'">Page</button>
-        <button type="button" :class="{ 'is-active': linkPanel.mode === 'url' }" @click="linkPanel.mode = 'url'">URL / e-mail</button>
-      </div>
-      <template v-if="linkPanel.mode === 'page'">
-        <p v-if="linkPanel.pageTitle" class="al-hint">Current: {{ linkPanel.pageTitle }}</p>
-        <PagePicker class="al-rte__picker" :selected-id="linkPanel.pageId" @select="choosePage" @close="linkPanel = null" />
+    <Modal :open="!!linkPanel" :title="can('link') ? 'Edit link' : 'Insert link'" @close="linkPanel = null">
+      <template v-if="linkPanel">
+        <div class="al-segments al-segments--small">
+          <button type="button" :class="{ 'is-active': linkPanel.mode === 'page' }" @click="linkPanel.mode = 'page'">Page</button>
+          <button type="button" :class="{ 'is-active': linkPanel.mode === 'url' }" @click="linkPanel.mode = 'url'">URL / e-mail</button>
+        </div>
+        <template v-if="linkPanel.mode === 'page'">
+          <p v-if="linkPanel.pageTitle" class="al-hint">Current: {{ linkPanel.pageTitle }}</p>
+          <PagePicker class="al-rte__picker" height="300px" :selected-id="linkPanel.pageId" @select="choosePage" @close="linkPanel = null" />
+        </template>
+        <form v-else class="al-rte__url" @submit.prevent="setLink(linkPanel.url.trim())">
+          <input v-model="linkPanel.url" class="al-input" type="text" placeholder="https://… or mailto:…" aria-label="Link URL" autofocus>
+          <button type="submit" class="al-btn al-btn--primary">Apply</button>
+        </form>
       </template>
-      <form v-else class="al-rte__url" @submit.prevent="setLink(linkPanel.url.trim())">
-        <input v-model="linkPanel.url" class="al-input" type="text" placeholder="https://… or mailto:…" aria-label="Link URL" autofocus>
-        <button type="submit" class="al-btn al-btn--small al-btn--primary">Apply</button>
-      </form>
-      <div class="al-rte__linkactions">
-        <button v-if="can('link')" type="button" class="al-btn al-btn--small al-btn--quiet" @click="setLink('')">Remove link</button>
-        <button type="button" class="al-btn al-btn--small al-btn--quiet" @click="linkPanel = null">Cancel</button>
-      </div>
-    </div>
+      <template #actions>
+        <button v-if="can('link')" type="button" class="al-btn al-btn--quiet" @click="setLink('')">Remove link</button>
+        <button type="button" class="al-btn al-btn--quiet" @click="linkPanel = null">Cancel</button>
+      </template>
+    </Modal>
 
     <EditorContent :editor="editor" class="al-rte__content" />
   </div>

@@ -49,6 +49,7 @@ From inside a module:
 
 ```js
 import { get, post, injectStyle } from 'admin-light';  // API client, CSS helper
+import { Modal, PagePicker } from 'admin-light';       // top-layer dialog, page tree picker
 import { Wunderbaum } from 'wunderbaum';               // shared tree library
 ```
 
@@ -65,7 +66,7 @@ index) for `TreeDropdownField`, with a plain select for non-page sources (groups
 | `GridField` on `many_many` | `relation-list.js` | ordered selection, sorted by a `SortOrder`/`Sort` extra field |
 | any other `GridField` | `grid-table.js` | read-only table of its data columns (e.g. dependent pages, Fluent's locales); pages open in the light admin |
 | `UploadField` (single) | `image-field.js` | choose from recent images (search) or upload |
-| `LinkField` | `link-field.js` | page / URL / e-mail / phone; saved right away like the React field |
+| `LinkField` | `link-field.js` | page / URL / e-mail / phone in a modal; saved right away like the React field |
 | `ElementalAreaField` | `elemental-area.js` | block editor |
 
 Server side these are `SchemaBuilder` extensions (`customFieldSchema`, `updateFieldSchema`)
