@@ -27,6 +27,7 @@ export default defineConfig({
         'fields/html-editor': 'client/src/fields/html-editor.js',
         'fields/elemental-area': 'client/src/fields/elemental-area.js',
         'fields/relation-list': 'client/src/fields/relation-list.js',
+        'fields/grid-table': 'client/src/fields/grid-table.js',
         'fields/image-field': 'client/src/fields/image-field.js',
         'fields/link-field': 'client/src/fields/link-field.js',
       },

@@ -26,6 +26,7 @@ use SilverStripe\Forms\TabSet;
 use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\Security\Permission;
+use SilverStripe\i18n\i18n;
 use SilverStripe\Security\Security;
 use SilverStripe\Security\SecurityToken;
 use SilverStripe\SiteConfig\SiteConfig;
@@ -99,6 +100,12 @@ class AdminLight extends Controller
         }
         Versioned::set_stage(Versioned::DRAFT);
         $this->applyLocale();
+        // Interface language follows the member like in the classic admin, not the
+        // content locale (Fluent's middleware sets i18n to the content locale).
+        $member = Security::getCurrentUser();
+        if (!empty($member?->Locale)) {
+            i18n::set_locale($member->Locale);
+        }
     }
 
     public function Link($action = null): string

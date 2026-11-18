@@ -17,6 +17,9 @@ const form = useFormState();
 const subforms = createSubforms();
 // Bumped after every successful save; nested editors refresh their state.
 const savedAt = ref(0);
+// Changes when another record, locale or form is loaded (not after a save):
+// field components read their server data once, so they are rebuilt then.
+const loadKey = ref(0);
 
 const record = computed(() => payload.value?.record || null);
 provideFormState(form);
@@ -40,6 +43,7 @@ async function load() {
   notice.value = '';
   try {
     apply(await get(`/record/${props.id}`, { form: which.value }));
+    loadKey.value++;
   } catch (e) {
     payload.value = null;
     error.value = e.message;
@@ -131,7 +135,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
     <form v-if="payload" class="al-form" :class="{ 'is-loading': loading }" novalidate @submit.prevent="submit('save')">
-      <FieldNodes :nodes="form.fields.value" />
+      <FieldNodes :key="loadKey" :nodes="form.fields.value" />
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>
 

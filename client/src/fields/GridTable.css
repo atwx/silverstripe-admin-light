@@ -1,0 +1,31 @@
+.al-grid {
+  overflow-x: auto;
+}
+.al-grid__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.al-grid__table th,
+.al-grid__table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--al-border);
+  text-align: left;
+  vertical-align: top;
+}
+.al-grid__table th {
+  font-weight: 600;
+  color: var(--al-muted);
+  white-space: nowrap;
+}
+.al-grid__table tr.is-link {
+  cursor: pointer;
+}
+.al-grid__table tbody tr:hover {
+  background: var(--al-surface-2);
+}
+.al-grid__open {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}

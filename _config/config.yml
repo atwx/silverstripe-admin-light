@@ -19,6 +19,8 @@ Atwx\AdminLight\Control\AdminLight:
     'SilverStripe\Forms\GridField\GridField': 'atwx/silverstripe-admin-light:client/dist/fields/relation-list.js'
     'SilverStripe\AssetAdmin\Forms\UploadField': 'atwx/silverstripe-admin-light:client/dist/fields/image-field.js'
     'SilverStripe\LinkField\Form\LinkField': 'atwx/silverstripe-admin-light:client/dist/fields/link-field.js'
+    # Renderers (a node's "renderer" wins over its field class).
+    'grid-table': 'atwx/silverstripe-admin-light:client/dist/fields/grid-table.js'
   extensions:
     - Atwx\AdminLight\Forms\RelationFieldsExtension
     - Atwx\AdminLight\Forms\AssetLinkFieldsExtension
@@ -27,6 +29,8 @@ Atwx\AdminLight\Forms\SchemaBuilder:
   extensions:
     - Atwx\AdminLight\Forms\RelationFieldsExtension
     - Atwx\AdminLight\Forms\AssetLinkFieldsExtension
+    # Fallback for all other GridFields: a read-only table. Keep it last.
+    - Atwx\AdminLight\Forms\GridFieldTableExtension
 
 ---
 Name: adminlight-elemental

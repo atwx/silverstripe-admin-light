@@ -5,9 +5,9 @@ import * as builtin from './fields/builtin.js';
 /**
  * Field component lookup.
  *
- * 1. Runtime modules from the "components" config (PHP field class incl.
- *    parent classes, then schema component name); loaded with import() the
- *    first time a form needs them.
+ * 1. Runtime modules from the "components" config (the node's renderer set by
+ *    a server extension, PHP field class incl. parent classes, then schema
+ *    component name); loaded with import() the first time a form needs them.
  * 2. Built-in components for the simple fields.
  * 3. A placeholder; such fields are not submitted and keep their values.
  */
@@ -64,7 +64,7 @@ export function resolveField(field) {
   if (field.hidden) {
     return null;
   }
-  for (const key of [...(field.classes || []), field.component]) {
+  for (const key of [field.renderer, ...(field.classes || []), field.component]) {
     if (key && boot.components?.[key]) {
       return { component: runtime(boot.components[key]), submit: field.hasData };
     }

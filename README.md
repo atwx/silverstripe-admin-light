@@ -63,12 +63,36 @@ index) for `TreeDropdownField`, with a plain select for non-page sources (groups
 | `HTMLEditorField` | `html-editor.js` | Tiptap: paragraphs, headings, bold/italic, lists, quote, links to pages (shortcodes) or URLs. No images/embeds/tables yet |
 | `GridField` on `has_many` | `relation-list.js` | inline list, item fields from the item's `getCMSFields()`, sorted by `Sort`/`SortOrder` |
 | `GridField` on `many_many` | `relation-list.js` | ordered selection, sorted by a `SortOrder`/`Sort` extra field |
+| any other `GridField` | `grid-table.js` | read-only table of its data columns (e.g. dependent pages, Fluent's locales); pages open in the light admin |
 | `UploadField` (single) | `image-field.js` | choose from recent images (search) or upload |
 | `LinkField` | `link-field.js` | page / URL / e-mail / phone; saved right away like the React field |
 | `ElementalAreaField` | `elemental-area.js` | block editor |
 
 Server side these are `SchemaBuilder` extensions (`customFieldSchema`, `updateFieldSchema`)
 plus small endpoints on `AdminLight`; `afterSubmitForm` saves relation values.
+
+### Renderers
+
+A `customFieldSchema` extension can set `renderer` on the node; a module registered under
+that name in `components` then wins over the field class. This is how GridFields get
+replaced one at a time: `GridFieldTableExtension` is the last extension and turns every
+GridField nobody else described into `renderer: grid-table`. To render a specific GridField
+differently (say Fluent's locale list with publish/copy actions), add an extension that runs
+before it, describes that field and sets its own renderer:
+
+```yaml
+Atwx\AdminLight\Forms\SchemaBuilder:
+  extensions:
+    - My\Module\LocalesGridExtension   # sets renderer: 'my-locales'
+Atwx\AdminLight\Control\AdminLight:
+  components:
+    'my-locales': 'my/module:client/dist/locales.js'
+```
+
+Links in cell HTML point to the classic admin; the table maps them (`mapAdminLink()`):
+page links open the page here (in the linked locale, e.g. Fluent's locale list), Elemental
+block links open the page with that block expanded, other admin links stay in the classic
+admin. Field modules can open a page with `openPage(id, { locale, block })` from `admin-light`.
 
 ### Blocks (Elemental)
 
@@ -110,9 +134,9 @@ Atwx\AdminLight\Control\AdminLight:
 
 ## Not covered yet
 
-GridFields on large lists or with custom components, multi-file uploads, MultiLinkField,
+GridField row actions and paging (tables show the first 100 rows), multi-file uploads, MultiLinkField,
 SearchableDropdownField, images/embeds/tables in the HTML editor, history, campaigns,
-preview, adding / duplicating / archiving pages, drag & drop in the tree, batch actions,
+adding / duplicating / archiving pages, drag & drop in the tree, batch actions,
 search. These fields show a placeholder and keep their values.
 
 ## Measured (demo seed, 380 pages, ddev, Chrome, same page)

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { FieldNodes, get, post, provideFormState, resolveField, state, useFormState } from 'admin-light';
 
 /*
@@ -112,18 +112,23 @@ function select() {
 }
 
 // Clicked in the preview: bring the block into view here.
-watch(() => state.blockFromPreview, (value) => {
+function reveal(value) {
   if (value?.id !== props.element.id) {
     return;
   }
   if (!inlineName.value) {
     expanded.value = true;
   }
-  root.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (inlineName.value) {
-    root.value?.querySelector('.ProseMirror')?.focus({ preventScroll: true });
-  }
-});
+  // The block may sit on a tab that is not active.
+  root.value?.dispatchEvent(new CustomEvent('al-reveal', { bubbles: true }));
+  nextTick(() => {
+    root.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (inlineName.value) {
+      root.value?.querySelector('.ProseMirror')?.focus({ preventScroll: true });
+    }
+  });
+}
+watch(() => state.blockFromPreview, reveal);
 
 function toggle() {
   expanded.value = !expanded.value;
@@ -144,6 +149,10 @@ const unregister = inject('subforms', null)?.register({
 onMounted(() => {
   if (inlineName.value && !loaded.value) {
     load();
+  }
+  // Requested while the page was still loading (e.g. a link to this block).
+  if (state.blockFromPreview && Date.now() - state.blockFromPreview.at < 10000) {
+    reveal(state.blockFromPreview);
   }
 });
 onBeforeUnmount(() => unregister?.());

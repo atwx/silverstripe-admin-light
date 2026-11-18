@@ -140,6 +140,50 @@ export function withLocale(link) {
   return target.pathname + target.search;
 }
 
+/**
+ * Open a page in the editor (from field modules), optionally in another locale
+ * and with one of its blocks opened. The shell asks about unsaved changes first.
+ *
+ * @param {number|string} id
+ * @param {{locale?: string, block?: number|string}} [options]
+ */
+export function openPage(id, options = {}) {
+  window.dispatchEvent(new CustomEvent('admin-light:open', {
+    detail: { id: Number(id), locale: options.locale || null, block: options.block ? Number(options.block) : null },
+  }));
+}
+
+const CLASSIC_PAGE = /(?:^|\/)admin\/pages\/edit\/show\/(\d+)/;
+const CLASSIC_ELEMENT = /(?:^|\/)admin\/pages\/edit\/EditForm\/(\d+)\/field\/[^/]+\/item\/(\d+)/;
+
+/**
+ * Map a link from server-rendered HTML (GridField cells and the like) into the
+ * light admin: pages and Elemental blocks open here, other relative admin links
+ * get a root-relative URL with the current locale.
+ *
+ * @returns {{href: string, page?: {id: number, locale?: string, block?: number}}}
+ */
+export function mapAdminLink(href) {
+  if (!href || /^(#|mailto:|tel:)/i.test(href) || (/^[a-z][a-z0-9+.-]*:\/\//i.test(href) && !href.startsWith(window.location.origin))) {
+    return { href };
+  }
+  const url = new URL(href, `${window.location.origin}/`);
+  const locale = url.searchParams.get('l') || undefined;
+  let match = url.pathname.match(CLASSIC_ELEMENT);
+  if (match) {
+    return { href: pageLink(match[1]), page: { id: Number(match[1]), locale, block: Number(match[2]) } };
+  }
+  match = url.pathname.match(CLASSIC_PAGE);
+  if (match) {
+    const link = new URL(pageLink(match[1]), window.location.origin);
+    if (locale) {
+      link.searchParams.set('l', locale);
+    }
+    return { href: link.pathname + link.search, page: { id: Number(match[1]), locale } };
+  }
+  return { href: withLocale(url.pathname + url.search + url.hash) };
+}
+
 /** Client-side link inside the light admin, keeping the locale. */
 export function pageLink(id) {
   const target = new URL(`${boot.base}/pages/edit/${id}`, window.location.origin);

@@ -29,8 +29,16 @@ function activeTab(set) {
           @click="activeTabs[node.name] = tab.name"
         >{{ tab.title }}</button>
       </div>
-      <!-- v-show keeps editors and their state alive while switching tabs -->
-      <div v-for="tab in node.tabs" v-show="activeTab(node) === tab.name" :key="tab.name" class="al-tabpanel" role="tabpanel">
+      <!-- v-show keeps editors and their state alive while switching tabs.
+           A field inside dispatches "al-reveal" to bring its tab to the front. -->
+      <div
+        v-for="tab in node.tabs"
+        v-show="activeTab(node) === tab.name"
+        :key="tab.name"
+        class="al-tabpanel"
+        role="tabpanel"
+        @al-reveal="activeTabs[node.name] = tab.name"
+      >
         <FieldNodes :nodes="tab.children" />
       </div>
     </div>

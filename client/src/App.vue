@@ -58,6 +58,28 @@ function onPopState() {
   tree.value?.select(state.currentId);
 }
 
+function onOpenPage(event) {
+  const { id, locale, block } = event.detail;
+  const switchLocale = !!locale && locale !== state.locale;
+  if ((switchLocale || id !== state.currentId) && !confirmLeave()) {
+    return;
+  }
+  if (switchLocale) {
+    state.locale = locale;
+  }
+  if (id !== state.currentId) {
+    state.currentId = id;
+    window.history.pushState({ id }, '', pageLink(id));
+    tree.value?.select(id);
+  } else if (switchLocale) {
+    window.history.replaceState({ id }, '', pageLink(id));
+  }
+  if (block) {
+    // Same signal as a click in the preview: the block opens once it is rendered.
+    state.blockFromPreview = { id: block, at: Date.now() };
+  }
+}
+
 function onBeforeUnload(event) {
   if (editor.value?.dirty) {
     event.preventDefault();
@@ -68,10 +90,12 @@ state.currentId = fromLocation();
 onMounted(() => {
   window.addEventListener('popstate', onPopState);
   window.addEventListener('beforeunload', onBeforeUnload);
+  window.addEventListener('admin-light:open', onOpenPage);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('popstate', onPopState);
   window.removeEventListener('beforeunload', onBeforeUnload);
+  window.removeEventListener('admin-light:open', onOpenPage);
 });
 </script>
 
