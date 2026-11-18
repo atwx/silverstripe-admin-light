@@ -1,0 +1,26 @@
+{
+    "name": "atwx/silverstripe-admin-light",
+    "description": "Experimental lean page admin for Silverstripe: Vue shell, page tree from the sitetree-light index, forms as JSON schema, field components loaded at runtime.",
+    "type": "silverstripe-vendormodule",
+    "license": "BSD-3-Clause",
+    "require": {
+        "php": "^8.3",
+        "silverstripe/cms": "^6.3",
+        "atwx/silverstripe-sitetree-light": "*"
+    },
+    "suggest": {
+        "tractorcow/silverstripe-fluent": "Locale switcher and localised editing"
+    },
+    "autoload": {
+        "psr-4": {
+            "Atwx\\AdminLight\\": "src/"
+        }
+    },
+    "extra": {
+        "expose": [
+            "client/dist"
+        ]
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

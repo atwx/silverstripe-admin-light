@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Atwx\AdminLight\Forms;
+
+use Atwx\SiteTreeLight\Index\SiteTreeIndex;
+use SilverStripe\CMS\Model\SiteTree;
+use SilverStripe\Forms\CompositeField;
+use SilverStripe\Forms\FieldGroup;
+use SilverStripe\Forms\FieldList;
+use SilverStripe\Forms\FormField;
+use SilverStripe\Forms\HiddenField;
+use SilverStripe\Forms\Tab;
+use SilverStripe\Forms\TabSet;
+use SilverStripe\Forms\TreeDropdownField;
+use SilverStripe\Forms\TreeMultiselectField;
+use SilverStripe\Core\Extensible;
+use SilverStripe\Core\Injector\Injectable;
+use Throwable;
+
+/**
+ * Turns a FieldList into the nested JSON the client renders.
+ *
+ * Builds on the field schema Silverstripe already provides for its React
+ * forms (getSchemaData/getSchemaState), but walks the structure itself so a
+ * single field without a client component degrades to a placeholder instead
+ * of failing the whole form.
+ *
+ * Node kinds: tabset (tabs), tab (children), group (children), field.
+ */
+class SchemaBuilder
+{
+    use Extensible;
+    use Injectable;
+
+    /**
+     * @param array<string, array<string, string|list<string>>> $showIf
+     */
+    public function __construct(private readonly array $showIf = [])
+    {
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function build(FieldList $fields): array
+    {
+        $nodes = [];
+        foreach ($fields as $field) {
+            if ($node = $this->node($field)) {
+                $nodes[] = $node;
+            }
+        }
+        return $nodes;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function node(FormField $field): ?array
+    {
+        if ($field instanceof TabSet) {
+            $tabs = [];
+            foreach ($field->getChildren() as $tab) {
+                $node = $this->node($tab);
+                if ($node && ($node['kind'] !== 'tab' || $node['children'])) {
+                    $tabs[] = $node;
+                }
+            }
+            return $tabs ? ['kind' => 'tabset', 'name' => $field->getName(), 'tabs' => $tabs] : null;
+        }
+        if ($field instanceof Tab) {
+            return [
+                'kind' => 'tab',
+                'name' => $field->getName(),
+                'title' => $field->Title(),
+                'children' => $this->build($field->getChildren()),
+            ];
+        }
+        if ($field instanceof CompositeField && !$this->isDataComposite($field)) {
+            $children = $this->build($field->getChildren());
+            if (!$children) {
+                return null;
+            }
+            return [
+                'kind' => 'group',
+                'name' => $field->getName(),
+                'class' => get_class($field),
+                'title' => $field->Title() ?: null,
+                'horizontal' => $field instanceof FieldGroup,
+                'extraClass' => $field->extraClass(),
+                'children' => $children,
+            ];
+        }
+        return $this->field($field);
+    }
+
+    /**
+     * Composite fields that hold a value of their own are rendered as one field.
+     */
+    private function isDataComposite(CompositeField $field): bool
+    {
+        return $field->hasData() && $field->getName() && !$field->getChildren()->count();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function field(FormField $field): array
+    {
+        $node = [
+            'kind' => 'field',
+            'name' => $field->getName(),
+            'class' => get_class($field),
+            'classes' => array_values(array_merge([get_class($field)], class_parents($field))),
+            'hidden' => $field instanceof HiddenField,
+            'hasData' => $field->hasData(),
+        ];
+        // Extensions can describe a field completely and skip its (React) schema.
+        $custom = null;
+        $this->extend('customFieldSchema', $custom, $field);
+        if (is_array($custom)) {
+            return $custom + $node;
+        }
+        try {
+            $schema = $field->getSchemaData();
+            $state = $field->getSchemaState();
+        } catch (Throwable $e) {
+            // The field needs a context the light admin does not provide.
+            return $node + ['component' => null, 'schemaType' => null, 'title' => $field->Title(), 'error' => $e->getMessage()];
+        }
+        unset($schema['name'], $schema['children']);
+        $node += $schema;
+        $node['value'] = $state['value'] ?? null;
+        // Select fields send their options with the state.
+        if (array_key_exists('source', $state)) {
+            $node['source'] = $state['source'];
+        }
+        $node['message'] = $state['message'] ?? null;
+        $node['stateData'] = $state['data'] ?? [];
+        $node['required'] = !empty($schema['validation']['required']);
+        if (isset($this->showIf[$field->getName()])) {
+            $node['showIf'] = array_map(fn ($values): array => array_map('strval', (array) $values), $this->showIf[$field->getName()]);
+        }
+
+        if ($field instanceof TreeDropdownField) {
+            $node['data'] = array_merge($node['data'] ?? [], $this->treeData($field));
+        }
+        // Extensions add data for their field types (see Elemental support).
+        $this->extend('updateFieldSchema', $node, $field);
+        return $node;
+    }
+
+    /**
+     * Data for tree dropdowns: page trees use the tree API of the light admin,
+     * other sources (groups, folders) get their options inline.
+     *
+     * @return array<string, mixed>
+     */
+    private function treeData(TreeDropdownField $field): array
+    {
+        $source = $field->getSourceObject();
+        $multiple = $field instanceof TreeMultiselectField;
+        if (is_a($source, SiteTree::class, true) && $field->getKeyField() === 'ID') {
+            $index = SiteTreeIndex::forCurrentState(SiteTree::class);
+            $ids = $multiple ? array_map('intval', (array) $field->getItems()->column('ID')) : [(int) $field->dataValue()];
+            $selected = [];
+            foreach (array_filter($ids) as $id) {
+                if ($index->has($id)) {
+                    $path = array_map(fn (int $p): string => $index->title($p), $index->path($id));
+                    $selected[] = ['id' => $id, 'title' => $index->title($id), 'path' => $path];
+                }
+            }
+            return ['source' => 'sitetree', 'multiple' => $multiple, 'selected' => $selected];
+        }
+        $options = [];
+        foreach ($source::get()->limit(500) as $item) {
+            $options[] = ['id' => $item->{$field->getKeyField()}, 'title' => (string) $item->{$field->getTitleField()}];
+        }
+        $value = $multiple ? array_values((array) $field->getItems()->column('ID')) : $field->dataValue();
+        return ['source' => 'options', 'multiple' => $multiple, 'options' => $options, 'selectedIds' => $value];
+    }
+}

@@ -1,0 +1,46 @@
+---
+Name: adminlight-routes
+After: '#rootroutes'
+---
+SilverStripe\Control\Director:
+  rules:
+    'light': Atwx\AdminLight\Control\AdminLight
+
+---
+Name: adminlight-components
+---
+# Field components loaded at runtime. Keys are PHP field classes (subclasses
+# match too) or schema component names; values are module resources of ES
+# modules whose default export is a Vue component.
+Atwx\AdminLight\Control\AdminLight:
+  components:
+    'SilverStripe\Forms\TreeDropdownField': 'atwx/silverstripe-admin-light:client/dist/fields/tree-dropdown.js'
+    'SilverStripe\Forms\HTMLEditor\HTMLEditorField': 'atwx/silverstripe-admin-light:client/dist/fields/html-editor.js'
+    'SilverStripe\Forms\GridField\GridField': 'atwx/silverstripe-admin-light:client/dist/fields/relation-list.js'
+    'SilverStripe\AssetAdmin\Forms\UploadField': 'atwx/silverstripe-admin-light:client/dist/fields/image-field.js'
+    'SilverStripe\LinkField\Form\LinkField': 'atwx/silverstripe-admin-light:client/dist/fields/link-field.js'
+  extensions:
+    - Atwx\AdminLight\Forms\RelationFieldsExtension
+    - Atwx\AdminLight\Forms\AssetLinkFieldsExtension
+
+Atwx\AdminLight\Forms\SchemaBuilder:
+  extensions:
+    - Atwx\AdminLight\Forms\RelationFieldsExtension
+    - Atwx\AdminLight\Forms\AssetLinkFieldsExtension
+
+---
+Name: adminlight-elemental
+Only:
+  moduleexists: dnadesign/silverstripe-elemental
+---
+Atwx\AdminLight\Control\AdminLight:
+  extensions:
+    - Atwx\AdminLight\Elemental\ElementalApiExtension
+  components:
+    'DNADesign\Elemental\Forms\ElementalAreaField': 'atwx/silverstripe-admin-light:client/dist/fields/elemental-area.js'
+Atwx\AdminLight\Forms\SchemaBuilder:
+  extensions:
+    - Atwx\AdminLight\Elemental\ElementalSchemaExtension
+# Elemental's own text block is edited inline in the document flow.
+DNADesign\Elemental\Models\ElementContent:
+  admin_light_inline: HTML

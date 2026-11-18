@@ -1,0 +1,15 @@
+.al-rel { display: grid; gap: 6px; }
+.al-rel__item { border: 1px solid var(--al-border); border-radius: var(--al-radius); background: var(--al-surface); }
+.al-rel__head, .al-rel__choice { display: flex; align-items: center; gap: 6px; padding: 2px 6px; }
+.al-rel__title { flex: 1; min-width: 0; text-align: left; font: inherit; border: 0; background: none; color: inherit; padding: 6px 2px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-rel__num { color: var(--al-muted); }
+.al-rel__tools { display: flex; gap: 2px; }
+.al-rel__tools button { font: inherit; width: 28px; height: 28px; border: 0; border-radius: 4px; background: none; color: var(--al-muted); cursor: pointer; }
+.al-rel__tools button:hover:not(:disabled) { background: var(--al-surface-2); color: var(--al-text); }
+.al-rel__tools button:disabled { opacity: .3; }
+.al-rel__body { padding: 0 12px 6px; border-top: 1px solid var(--al-border); }
+.al-rel__body .al-field { grid-template-columns: minmax(100px, 140px) 1fr; }
+.al-rel__chosen { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.al-rel__choice { border: 1px solid var(--al-border); border-radius: var(--al-radius); background: var(--al-surface); }
+.al-rel__choice .al-rel__title { cursor: default; }
+.al-rel__add { max-width: 320px; }

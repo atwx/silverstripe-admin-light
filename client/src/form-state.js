@@ -1,0 +1,106 @@
+import { computed, provide, reactive, ref } from 'vue';
+import { resolveField } from './registry.js';
+
+function walk(nodes, visit) {
+  (nodes || []).forEach((node) => {
+    if (node.kind === 'tabset') {
+      node.tabs.forEach((tab) => walk(tab.children, visit));
+    } else if (node.children) {
+      walk(node.children, visit);
+    } else if (node.kind === 'field') {
+      visit(node);
+    }
+  });
+}
+
+/**
+ * State of one server form (page or block): field schema, values, errors,
+ * dirty tracking and the list of fields the client submits.
+ * Call provideFormState() in the component that renders <FieldNodes>.
+ */
+export function useFormState() {
+  const fields = ref([]);
+  const values = reactive({});
+  const errors = reactive({});
+  const initial = ref('{}');
+  const generalError = ref('');
+
+  /** Field names the client renders and submits. */
+  const submitted = computed(() => {
+    const names = [];
+    walk(fields.value, (node) => {
+      if (node.name && resolveField(node)?.submit) {
+        names.push(node.name);
+      }
+    });
+    return names;
+  });
+
+  function pick(names = submitted.value) {
+    const result = {};
+    names.forEach((name) => { result[name] = values[name] ?? null; });
+    return result;
+  }
+
+  const dirty = computed(() => JSON.stringify(pick()) !== initial.value);
+
+  /** Apply a server response with "fields" (and "errors" after a failed save). */
+  function apply(data) {
+    fields.value = data.fields || [];
+    Object.keys(values).forEach((key) => delete values[key]);
+    Object.keys(errors).forEach((key) => delete errors[key]);
+    walk(fields.value, (node) => {
+      if (node.name) {
+        values[node.name] = node.value ?? null;
+      }
+    });
+    (data.errors || []).forEach((message) => {
+      if (message.field) {
+        errors[message.field] = message;
+      }
+    });
+    const general = (data.errors || []).filter((message) => !message.field).map((message) => message.value);
+    generalError.value = general.join(' ') || (data.errors?.length ? 'Please check the highlighted fields.' : '');
+    // After a failed save the form stays dirty.
+    initial.value = data.errors?.length ? '' : JSON.stringify(pick());
+  }
+
+  /** Values to POST: submitted fields plus the field list. */
+  function payload(extra = {}) {
+    return { ...pick(), _fields: submitted.value, ...extra };
+  }
+
+  return { fields, values, errors, generalError, submitted, dirty, apply, payload, pick };
+}
+
+/** Make a form state available to <FieldNodes>/<FieldHolder> below. */
+export function provideFormState(state, activeTabs = reactive({})) {
+  provide('form', { values: state.values, errors: state.errors });
+  provide('activeTabs', activeTabs);
+}
+
+/**
+ * Nested forms (blocks) register with the page editor, so "Save" and
+ * "Publish" save them first and the dirty check covers them.
+ */
+export function createSubforms() {
+  const list = reactive(new Set());
+  return {
+    register(subform) {
+      list.add(subform);
+      return () => list.delete(subform);
+    },
+    get dirty() {
+      return [...list].some((subform) => subform.dirty);
+    },
+    /** @returns {Promise<boolean>} false if a nested form has errors */
+    async saveAll() {
+      for (const subform of [...list]) {
+        if (subform.dirty && !(await subform.save())) {
+          return false;
+        }
+      }
+      return true;
+    },
+  };
+}

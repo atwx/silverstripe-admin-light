@@ -1,0 +1,88 @@
+import { defineAsyncComponent, markRaw } from 'vue';
+import { boot } from './api.js';
+import * as builtin from './fields/builtin.js';
+
+/**
+ * Field component lookup.
+ *
+ * 1. Runtime modules from the "components" config (PHP field class incl.
+ *    parent classes, then schema component name); loaded with import() the
+ *    first time a form needs them.
+ * 2. Built-in components for the simple fields.
+ * 3. A placeholder; such fields are not submitted and keep their values.
+ */
+const loaded = new Map();
+
+function runtime(url) {
+  if (!loaded.has(url)) {
+    loaded.set(url, markRaw(defineAsyncComponent({
+      loader: () => import(/* @vite-ignore */ url).then((module) => module.default),
+      errorComponent: builtin.LoadError,
+      timeout: 15000,
+    })));
+  }
+  return loaded.get(url);
+}
+
+const byClass = {
+  'SilverStripe\\Forms\\TextareaField': builtin.TextareaInput,
+  'SilverStripe\\Forms\\CheckboxSetField': builtin.CheckboxSetInput,
+  'SilverStripe\\Forms\\OptionsetField': builtin.OptionsetInput,
+  'SilverStripe\\Forms\\DropdownField': builtin.SelectInput,
+  'SilverStripe\\Forms\\ListboxField': builtin.SelectInput,
+  'SilverStripe\\Forms\\CheckboxField': builtin.CheckboxInput,
+  'SilverStripe\\Forms\\LiteralField': builtin.LiteralBlock,
+  'SilverStripe\\Forms\\HeaderField': builtin.HeaderBlock,
+  'SilverStripe\\Forms\\LabelField': builtin.HeaderBlock,
+  'SilverStripe\\Forms\\HTMLEditor\\HTMLEditorField': builtin.HtmlSourceInput,
+};
+
+const byComponent = {
+  HtmlReadonlyField: builtin.ReadonlyValue,
+  LiteralField: builtin.LiteralBlock,
+  HeaderField: builtin.HeaderBlock,
+};
+
+const byType = {
+  String: builtin.TextInput,
+  Text: builtin.TextInput,
+  Integer: builtin.TextInput,
+  Decimal: builtin.TextInput,
+  Date: builtin.TextInput,
+  Datetime: builtin.TextInput,
+  Time: builtin.TextInput,
+  Boolean: builtin.CheckboxInput,
+  SingleSelect: builtin.SelectInput,
+  MultiSelect: builtin.CheckboxSetInput,
+  HTML: builtin.HtmlSourceInput,
+};
+
+/**
+ * @returns {{component: object, submit: boolean}|null} null: render nothing
+ */
+export function resolveField(field) {
+  if (field.hidden) {
+    return null;
+  }
+  for (const key of [...(field.classes || []), field.component]) {
+    if (key && boot.components?.[key]) {
+      return { component: runtime(boot.components[key]), submit: field.hasData };
+    }
+  }
+  if (field.readOnly && field.hasData) {
+    return { component: builtin.ReadonlyValue, submit: false };
+  }
+  for (const cls of field.classes || []) {
+    if (byClass[cls]) {
+      return { component: byClass[cls], submit: field.hasData };
+    }
+  }
+  if (byComponent[field.component]) {
+    return { component: byComponent[field.component], submit: field.hasData };
+  }
+  // A React component without a light counterpart: do not guess.
+  if (!field.component && byType[field.schemaType]) {
+    return { component: byType[field.schemaType], submit: field.hasData };
+  }
+  return { component: builtin.Unsupported, submit: false };
+}

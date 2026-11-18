@@ -1,0 +1,7 @@
+.al-treedd { position: relative; }
+.al-treedd__value { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.al-treedd__path { color: var(--al-muted); font-size: 12px; }
+.al-treedd__chip { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 12px; background: var(--al-surface-2); }
+.al-treedd__chip button { border: 0; background: none; cursor: pointer; color: var(--al-muted); padding: 0 2px; }
+.al-treedd__panel { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; min-width: 260px; background: var(--al-surface); border: 1px solid var(--al-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 6px; }
+.al-treedd__tree { height: 320px; }

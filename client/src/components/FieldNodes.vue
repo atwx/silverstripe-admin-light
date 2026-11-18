@@ -1,0 +1,44 @@
+<script setup>
+import { inject, reactive } from 'vue';
+import FieldHolder from './FieldHolder.vue';
+
+defineOptions({ name: 'FieldNodes' });
+defineProps({ nodes: { type: Array, required: true } });
+
+// Active tab per tab set, shared by the whole form.
+const activeTabs = inject('activeTabs', reactive({}));
+
+function activeTab(set) {
+  const name = activeTabs[set.name];
+  return set.tabs.some((tab) => tab.name === name) ? name : set.tabs[0]?.name;
+}
+</script>
+
+<template>
+  <template v-for="node in nodes" :key="node.kind + ':' + (node.name || node.id)">
+    <div v-if="node.kind === 'tabset'" class="al-tabset">
+      <div v-if="node.tabs.length > 1" class="al-tabs" role="tablist">
+        <button
+          v-for="tab in node.tabs"
+          :key="tab.name"
+          type="button"
+          role="tab"
+          class="al-tab"
+          :class="{ 'is-active': activeTab(node) === tab.name }"
+          :aria-selected="activeTab(node) === tab.name"
+          @click="activeTabs[node.name] = tab.name"
+        >{{ tab.title }}</button>
+      </div>
+      <!-- v-show keeps editors and their state alive while switching tabs -->
+      <div v-for="tab in node.tabs" v-show="activeTab(node) === tab.name" :key="tab.name" class="al-tabpanel" role="tabpanel">
+        <FieldNodes :nodes="tab.children" />
+      </div>
+    </div>
+    <fieldset v-else-if="node.kind === 'group'" class="al-group" :class="{ 'al-group--horizontal': node.horizontal }">
+      <legend v-if="node.title">{{ node.title }}</legend>
+      <div class="al-group__fields"><FieldNodes :nodes="node.children" /></div>
+    </fieldset>
+    <FieldNodes v-else-if="node.kind === 'tab'" :nodes="node.children" />
+    <FieldHolder v-else :field="node" />
+  </template>
+</template>

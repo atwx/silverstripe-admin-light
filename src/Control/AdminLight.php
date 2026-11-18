@@ -1,0 +1,369 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Atwx\AdminLight\Control;
+
+use Atwx\AdminLight\Forms\SchemaBuilder;
+use Atwx\SiteTreeLight\Admin\IndexNodeBuilder;
+use Atwx\SiteTreeLight\Index\SiteTreeIndex;
+use SilverStripe\CMS\Controllers\CMSMain;
+use SilverStripe\CMS\Model\SiteTree;
+use SilverStripe\Control\Controller;
+use SilverStripe\Control\Director;
+use SilverStripe\Control\HTTPRequest;
+use SilverStripe\Control\HTTPResponse;
+use SilverStripe\Core\Manifest\ModuleResourceLoader;
+use SilverStripe\Forms\FieldList;
+use SilverStripe\Forms\Form;
+use SilverStripe\Model\ArrayData;
+use SilverStripe\ORM\FieldType\DBField;
+use SilverStripe\Core\Validation\ValidationException;
+use SilverStripe\Forms\Schema\FormSchema;
+use SilverStripe\Core\Validation\ValidationResult;
+use SilverStripe\ORM\DataObject;
+use SilverStripe\Security\Permission;
+use SilverStripe\Security\Security;
+use SilverStripe\Security\SecurityToken;
+use SilverStripe\SiteConfig\SiteConfig;
+use SilverStripe\Versioned\Versioned;
+use TractorCow\Fluent\Model\Locale;
+use TractorCow\Fluent\State\FluentState;
+
+/**
+ * Experimental page admin next to /admin: a Vue shell (client/dist) talking
+ * to a small JSON API. Forms come from getCMSFields()/getSettingsFields()
+ * as schema; validation and saving stay on the server.
+ */
+class AdminLight extends Controller
+{
+    private static string $url_segment = 'light';
+
+    private static string $required_permission = 'CMS_ACCESS_CMSMain';
+
+    /**
+     * Field components loaded at runtime: PHP field class or schema component
+     * name => module resource of an ES module (default export: Vue component).
+     *
+     * @var array<string, string>
+     */
+    private static array $components = [];
+
+    /**
+     * Shared ES modules for the import map: specifier => module resource.
+     *
+     * @var array<string, string>
+     */
+    private static array $import_map = [
+        'vue' => 'atwx/silverstripe-admin-light:client/dist/vendor/vue.esm-browser.prod.js',
+        'wunderbaum' => 'atwx/silverstripe-admin-light:client/dist/vendor/wunderbaum.esm.min.js',
+        'admin-light' => 'atwx/silverstripe-admin-light:client/dist/admin-light.js',
+    ];
+
+    /**
+     * Show a field only while another field has one of the given values
+     * (what entwine scripts do in the classic admin):
+     * field name => [other field name => value|list of values]
+     *
+     * @var array<string, array<string, string|list<string>>>
+     */
+    private static array $show_if = [
+        'ParentID' => ['ParentType' => 'subpage'],
+        'ViewerGroups' => ['CanViewType' => 'OnlyTheseUsers'],
+        'ViewerMembers' => ['CanViewType' => 'OnlyTheseMembers'],
+        'EditorGroups' => ['CanEditType' => 'OnlyTheseUsers'],
+        'EditorMembers' => ['CanEditType' => 'OnlyTheseMembers'],
+    ];
+
+    private static array $allowed_actions = [
+        'index',
+        'apiTree',
+        'apiRecord',
+    ];
+
+    private static array $url_handlers = [
+        'api/tree' => 'apiTree',
+        'api/record/$ID!' => 'apiRecord',
+        'pages//$Sub/$ID' => 'index',
+    ];
+
+    protected function init(): void
+    {
+        parent::init();
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            Security::permissionFailure($this);
+            return;
+        }
+        Versioned::set_stage(Versioned::DRAFT);
+        $this->applyLocale();
+    }
+
+    public function Link($action = null): string
+    {
+        return Controller::join_links('/', static::config()->get('url_segment'), $action);
+    }
+
+    /**
+     * The shell page; the client handles /light/pages/edit/{ID} itself.
+     */
+    public function index(): HTTPResponse|string|\SilverStripe\ORM\FieldType\DBHTMLText
+    {
+        $boot = [
+            'base' => $this->Link(),
+            'api' => $this->Link('api'),
+            'classicAdmin' => $this->classicLink(),
+            'securityID' => SecurityToken::inst()->getValue(),
+            'siteTitle' => SiteConfig::current_site_config()->Title,
+            'member' => Security::getCurrentUser()?->getName(),
+            'locales' => $this->locales(),
+            'locale' => $this->currentLocale(),
+            'components' => $this->resourceMap(static::config()->get('components')),
+        ];
+        $importMap = ['imports' => $this->resourceMap(static::config()->get('import_map'))];
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
+        return $this->customise(ArrayData::create([
+            'SiteTitle' => $boot['siteTitle'],
+            'ImportMap' => DBField::create_field('HTMLFragment', json_encode($importMap, $flags)),
+            'Boot' => DBField::create_field('HTMLFragment', json_encode($boot, $flags)),
+            'Stylesheet' => ModuleResourceLoader::resourceURL('atwx/silverstripe-admin-light:client/dist/admin-light.css'),
+        ]))->renderWith(static::class);
+    }
+
+    /**
+     * Tree nodes from the sitetree-light index: ?ParentID=, ?CurrentID= or ?IDs=1,2
+     */
+    public function apiTree(HTTPRequest $request): HTTPResponse
+    {
+        $builder = $this->nodeBuilder($request);
+        if ($ids = (string) $request->getVar('IDs')) {
+            $nodes = $builder->nodes(array_values(array_filter(array_map('intval', explode(',', $ids)))));
+        } elseif ($request->getVar('CurrentID') !== null) {
+            $nodes = $builder->treeTo((int) $request->getVar('CurrentID'));
+        } else {
+            $nodes = $builder->children((int) $request->getVar('ParentID'));
+        }
+        return $this->json(['nodes' => $nodes, 'types' => $builder->types()]);
+    }
+
+    /**
+     * GET: record info and form schema (?form=content|settings).
+     * POST: _action=save|publish|unpublish with the field values the client
+     * renders (_fields[]); other fields keep their stored values.
+     */
+    public function apiRecord(HTTPRequest $request): HTTPResponse
+    {
+        $record = SiteTree::get()->byID((int) $request->param('ID'));
+        if (!$record || !$record->canView()) {
+            return $this->json(['error' => 'Page not found'], 404);
+        }
+        $which = $request->requestVar('form') === 'settings' ? 'settings' : 'content';
+        if (!$request->isPOST()) {
+            return $this->json($this->payload($record, $this->buildForm($record, $which), $which));
+        }
+
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $action = (string) $request->postVar('_action');
+        if (!$record->canEdit()) {
+            return $this->json(['error' => 'No permission to edit this page'], 403);
+        }
+        if ($action === 'publish' && !$record->canPublish()) {
+            return $this->json(['error' => 'No permission to publish this page'], 403);
+        }
+
+        $form = $this->buildForm($record, $which);
+        $result = $this->submitForm($request, $form, $record, function (Form $form, array &$editable): void {
+            // ParentType is no database field; "root" means no parent.
+            if (in_array('ParentType', $editable, true) && $form->Fields()->dataFieldByName('ParentType')?->dataValue() === 'root') {
+                $form->Fields()->dataFieldByName('ParentID')?->setValue(0);
+                $editable[] = 'ParentID';
+            }
+        }, function (SiteTree $record) use ($action): void {
+            if ($action === 'publish') {
+                $record->publishRecursive();
+            } elseif ($action === 'unpublish' && $record->canUnpublish()) {
+                $record->doUnpublish();
+            }
+        });
+        if (!$result->isValid()) {
+            // Keep the submitted values in the returned form.
+            return $this->json(['errors' => FormSchema::singleton()->getErrors($result)] + $this->payload($record, $form, $which), 422);
+        }
+
+        $record = SiteTree::get()->byID($record->ID);
+        $message = match ($action) {
+            'publish' => _t(self::class . '.PUBLISHED', 'Published'),
+            'unpublish' => _t(self::class . '.UNPUBLISHED', 'Unpublished'),
+            default => _t(self::class . '.SAVED', 'Saved'),
+        };
+        return $this->json(['message' => $message] + $this->payload($record, $this->buildForm($record, $which), $which));
+    }
+
+    protected function buildForm(SiteTree $record, string $which): Form
+    {
+        $fields = $which === 'settings' ? $record->getSettingsFields() : $record->getCMSFields();
+        $form = $this->dataForm($record, $fields, 'EditForm');
+        $this->extend('updateEditForm', $form, $record, $which);
+        return $form;
+    }
+
+    /**
+     * A form for any record, loaded with its data; readonly without edit permission.
+     * The form name prefixes the field IDs, so give every form on a screen its own.
+     */
+    public function dataForm(DataObject $record, FieldList $fields, string $name): Form
+    {
+        $form = Form::create($this, $name, $fields, FieldList::create());
+        $form->setValidator($record->getCMSCompositeValidator());
+        $form->loadDataFrom($record);
+        if (!$record->canEdit()) {
+            $form->makeReadonly();
+        }
+        return $form;
+    }
+
+    /**
+     * Save the fields the client submitted (_fields[]) into a record.
+     * Fields the client does not render keep their stored values.
+     *
+     * @param callable(Form, array<int, string>&): void|null $prepare runs before validation
+     * @param callable(DataObject): void|null $afterWrite runs after write, e.g. publish
+     */
+    public function submitForm(HTTPRequest $request, Form $form, DataObject $record, ?callable $prepare = null, ?callable $afterWrite = null): ValidationResult
+    {
+        $submitted = array_filter((array) $request->postVar('_fields'), 'is_string');
+        $editable = [];
+        foreach ($form->Fields()->dataFields() as $name => $field) {
+            if (in_array($name, $submitted, true) && !$field->isReadonly() && !$field->isDisabled()) {
+                $editable[] = $name;
+            }
+        }
+        $form->loadDataFrom($request->postVars(), Form::MERGE_CLEAR_MISSING | Form::MERGE_AS_SUBMITTED_VALUE, $editable);
+        if ($prepare) {
+            $prepare($form, $editable);
+        }
+        $this->extend('beforeSubmitForm', $form, $record, $editable, $request);
+
+        $result = $form->validate();
+        if (!$result->isValid()) {
+            return $result;
+        }
+        try {
+            $form->saveInto($record, $editable);
+            $record->write();
+            $this->extend('afterSubmitForm', $form, $record, $editable, $request);
+            if ($afterWrite) {
+                $afterWrite($record);
+            }
+        } catch (ValidationException $e) {
+            return $e->getResult();
+        }
+        return $result;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function schema(Form $form): array
+    {
+        return SchemaBuilder::create(static::config()->get('show_if') ?: [])->build($form->Fields());
+    }
+
+    /**
+     * Root-relative link into the classic Pages admin (CMSMain::Link() is relative
+     * to the base URL). The client adds the current locale (?l=).
+     */
+    public function classicLink(?string $action = null): string
+    {
+        return Controller::join_links(Director::baseURL(), CMSMain::singleton()->Link($action));
+    }
+
+    public function checkToken(HTTPRequest $request): bool
+    {
+        return SecurityToken::inst()->checkRequest($request);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function payload(SiteTree $record, Form $form, string $which): array
+    {
+        $index = SiteTreeIndex::forCurrentState(SiteTree::class);
+        $id = (int) $record->ID;
+        $flags = $index->has($id) ? $index->statusFlags($id, $record->i18n_singular_name()) : [];
+        $published = $record->hasMethod('isPublishedInLocale') ? $record->isPublishedInLocale() : $record->isPublished();
+        $nodes = $this->nodeBuilder($this->getRequest())->nodes([$id]);
+        return [
+            'record' => [
+                'id' => $id,
+                'title' => $record->Title,
+                'type' => $record->i18n_singular_name(),
+                'className' => $record->ClassName,
+                'path' => $index->has($id) ? array_map(fn (int $p): array => ['id' => $p, 'title' => $index->title($p)], $index->path($id)) : [],
+                'link' => $record->Link(),
+                'classicLink' => $this->classicLink('edit/show/' . $id),
+                'flags' => array_map(fn (string $key, array $f): array => ['key' => $key] + $f, array_keys($flags), $flags),
+                'canEdit' => (bool) $record->canEdit(),
+                'canPublish' => (bool) $record->canPublish(),
+                'canUnpublish' => $published && $record->canUnpublish(),
+                'isPublished' => (bool) $published,
+            ],
+            'form' => $which,
+            'fields' => $this->schema($form),
+            'node' => $nodes[0] ?? null,
+        ];
+    }
+
+    protected function nodeBuilder(HTTPRequest $request): IndexNodeBuilder
+    {
+        $cms = CMSMain::create();
+        $cms->setRequest($request);
+        return new IndexNodeBuilder($cms, SiteTreeIndex::forCurrentState(SiteTree::class));
+    }
+
+    public function json(array $data, int $status = 200): HTTPResponse
+    {
+        return HTTPResponse::create(json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), $status)
+            ->addHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+
+    /**
+     * @param array<string, string> $map
+     * @return array<string, string>
+     */
+    private function resourceMap(array $map): array
+    {
+        return array_map(fn (string $resource): string => ModuleResourceLoader::resourceURL($resource), array_filter($map));
+    }
+
+    private function applyLocale(): void
+    {
+        if (!class_exists(FluentState::class)) {
+            return;
+        }
+        $code = (string) $this->getRequest()->getVar('l');
+        $locale = $code ? Locale::getByLocale($code) : null;
+        FluentState::singleton()->setLocale(($locale ?: Locale::getDefault())?->Locale);
+    }
+
+    private function currentLocale(): ?string
+    {
+        return class_exists(FluentState::class) ? FluentState::singleton()->getLocale() : null;
+    }
+
+    /**
+     * @return list<array{code: string, title: string}>
+     */
+    private function locales(): array
+    {
+        if (!class_exists(Locale::class)) {
+            return [];
+        }
+        $locales = [];
+        foreach (Locale::getCached() as $locale) {
+            $locales[] = ['code' => $locale->Locale, 'title' => $locale->getTitle()];
+        }
+        return $locales;
+    }
+}

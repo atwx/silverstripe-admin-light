@@ -1,0 +1,26 @@
+.al-rte { border: 1px solid var(--al-border); border-radius: var(--al-radius); background: var(--al-surface); }
+.al-rte.is-invalid { border-color: var(--al-danger); }
+.al-rte__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--al-border); background: var(--al-surface-2); border-radius: var(--al-radius) var(--al-radius) 0 0; position: sticky; top: 0; z-index: 5; }
+.al-rte__toolbar button { font: inherit; font-size: 13px; min-width: 28px; height: 28px; padding: 0 7px; border: 0; border-radius: 4px; background: none; color: var(--al-text); cursor: pointer; }
+.al-rte__toolbar button:hover:not(:disabled) { background: var(--al-surface); }
+.al-rte__toolbar button.is-active { background: var(--al-surface); color: var(--al-accent); box-shadow: inset 0 0 0 1px var(--al-border); }
+.al-rte__toolbar button:disabled { opacity: .4; }
+.al-rte__select { font: inherit; font-size: 13px; height: 28px; border: 1px solid var(--al-border); border-radius: 4px; background: var(--al-surface); color: inherit; margin-right: 4px; }
+.al-rte__sep { width: 1px; height: 18px; background: var(--al-border); margin: 0 4px; }
+.al-rte__content .ProseMirror { min-height: 120px; padding: 10px 14px; outline: none; line-height: 1.6; }
+.al-rte__content .ProseMirror > :first-child { margin-top: 0; }
+.al-rte__content .ProseMirror > :last-child { margin-bottom: 0; }
+.al-rte__content .ProseMirror a { color: var(--al-accent); text-decoration: underline; }
+.al-rte__content .ProseMirror a[href^="[sitetree_link"] { text-decoration-style: dotted; }
+.al-rte__content .ProseMirror blockquote { margin: 0 0 1em; padding-left: 12px; border-left: 3px solid var(--al-border); color: var(--al-muted); }
+.al-rte__link { padding: 8px 10px; border-bottom: 1px solid var(--al-border); display: grid; gap: 8px; }
+.al-rte__picker { height: 260px; border: 1px solid var(--al-border); border-radius: var(--al-radius); }
+.al-rte__url { display: flex; gap: 6px; }
+.al-rte__linkactions { display: flex; gap: 6px; }
+
+/* Inline in the block editor: looks like part of the page. */
+.al-rte--inline { border-color: transparent; background: transparent; }
+.al-rte--inline .al-rte__toolbar { display: none; }
+.al-rte--inline.is-focused { border-color: var(--al-border); background: var(--al-surface); }
+.al-rte--inline.is-focused .al-rte__toolbar { display: flex; }
+.al-rte--inline .al-rte__content .ProseMirror { min-height: 2.5em; padding: 6px 10px; }

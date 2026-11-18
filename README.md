@@ -1,0 +1,133 @@
+# atwx/silverstripe-admin-light
+
+**Experiment:** a lean page admin for Silverstripe CMS 6 at `/light/pages`, next to the
+classic `/admin`. Not feature complete.
+
+- Vue 3 shell (tree, form renderer, routing), about 30 KB of JavaScript of its own.
+- Page tree from the `atwx/silverstripe-sitetree-light` index (JSON, level by level).
+- Forms stay on the server: `getCMSFields()` / `getSettingsFields()` are sent as JSON
+  (built on Silverstripe's own field schema). Validation, `saveInto()`, `write()`, publish
+  and unpublish run on the server as usual.
+- Field components are **ES modules loaded at runtime**: a module ships a file whose
+  default export is a Vue component and registers it in YAML. Shared libraries (`vue`,
+  `wunderbaum`, `admin-light`) come from one import map, so modules build independently
+  (or need no build at all).
+- Fluent: locale switcher, localised titles and status flags in the tree.
+- Elemental: blocks as one document (see below). Blocks stay Elemental DataObjects.
+- Tiptap (ProseMirror) instead of TinyMCE for `HTMLEditorField`, storing the same HTML
+  (including `[sitetree_link,id=…]` shortcodes).
+
+## Field components
+
+Lookup order for each field:
+
+1. `components` config: PHP field class (subclasses match too), then the schema
+   component name. The module is loaded with `import()` the first time a form needs it.
+2. Built-in components: text, textarea, number/date/time inputs, checkbox, dropdown,
+   option set, checkbox set, readonly values, literal and header fields, tabs, groups.
+   `HTMLEditorField` falls back to an HTML source textarea.
+3. A placeholder with a link to the classic admin. Such fields are **not submitted**,
+   so their stored values stay unchanged.
+
+Register a component:
+
+```yaml
+Atwx\AdminLight\Control\AdminLight:
+  components:
+    'SilverStripe\Forms\TreeDropdownField': 'atwx/silverstripe-admin-light:client/dist/fields/tree-dropdown.js'
+    'My\Module\ColourField': 'my/module:client/dist/colour-field.js'
+```
+
+A component gets the props `field` (the schema node: `name`, `id`, `title`, `value`,
+`source`, `data`, `readOnly`, `disabled`, `required`, ...), `modelValue` and `invalid`,
+and emits `update:modelValue`. The value is posted form-encoded under the field name, so
+the PHP field's `setSubmittedValue()` / `saveInto()` work unchanged. Set `holder: false`
+on the component to render the label yourself.
+
+From inside a module:
+
+```js
+import { get, post, injectStyle } from 'admin-light';  // API client, CSS helper
+import { Wunderbaum } from 'wunderbaum';               // shared tree library
+```
+
+`client/src/fields/tree-dropdown.js` is the example: a page picker (lazy tree from the
+index) for `TreeDropdownField`, with a plain select for non-page sources (groups).
+
+### Field modules in this package
+
+| Field | Module | Notes |
+|---|---|---|
+| `TreeDropdownField` | `tree-dropdown.js` | page picker from the tree index; plain select for other sources |
+| `HTMLEditorField` | `html-editor.js` | Tiptap: paragraphs, headings, bold/italic, lists, quote, links to pages (shortcodes) or URLs. No images/embeds/tables yet |
+| `GridField` on `has_many` | `relation-list.js` | inline list, item fields from the item's `getCMSFields()`, sorted by `Sort`/`SortOrder` |
+| `GridField` on `many_many` | `relation-list.js` | ordered selection, sorted by a `SortOrder`/`Sort` extra field |
+| `UploadField` (single) | `image-field.js` | choose from recent images (search) or upload |
+| `LinkField` | `link-field.js` | page / URL / e-mail / phone; saved right away like the React field |
+| `ElementalAreaField` | `elemental-area.js` | block editor |
+
+Server side these are `SchemaBuilder` extensions (`customFieldSchema`, `updateFieldSchema`)
+plus small endpoints on `AdminLight`; `afterSubmitForm` saves relation values.
+
+### Blocks (Elemental)
+
+The page's `ElementalAreaField` becomes a document: blocks one below the other, a
+"+" between blocks to add one of the allowed types, drag handle to reorder, duplicate,
+delete. Each block's form is its own `getCMSFields()`; "Save"/"Publish" on the page save
+all changed blocks first, publishing goes through the page's ownership as usual.
+
+Text blocks are edited **inline** in the flow, the rest of their fields sits under
+"Settings". Opt in per block class:
+
+```yaml
+App\Elements\TextElement:
+  admin_light_inline: Content
+```
+
+### Conditional fields
+
+What entwine scripts do in the classic admin (show the parent page picker only for
+sub-pages, the group list only for "only these groups"), is configuration here:
+
+```yaml
+Atwx\AdminLight\Control\AdminLight:
+  show_if:
+    ParentID: { ParentType: subpage }
+```
+
+## Not covered yet
+
+GridFields on large lists or with custom components, multi-file uploads, MultiLinkField,
+SearchableDropdownField, images/embeds/tables in the HTML editor, history, campaigns,
+preview, adding / duplicating / archiving pages, drag & drop in the tree, batch actions,
+search. These fields show a placeholder and keep their values.
+
+## Measured (demo seed, 380 pages, ddev, Chrome, same page)
+
+| | classic `/admin` (with sitetree-light tree) | `/light` |
+|---|---|---|
+| form visible after reload | 1.3–1.4 s | 0.25–0.7 s |
+| transferred | 1.5 MB, 38 requests | 0.17 MB, 8 requests |
+| JavaScript (uncompressed) | 4.4 MB | 0.3 MB (Vue 0.18, Wunderbaum 0.11) |
+| DOM nodes | 990 | 245 |
+| switch page in the tree | ~225 ms | ~50 ms |
+
+Page with 5 blocks (text, image + text, text, FAQ, testimonials), Elemental 6:
+
+| | classic `/admin` (Elemental React editor) | `/light` |
+|---|---|---|
+| blocks visible after reload | 1.5–1.7 s (block list, collapsed) | 0.4–0.7 s (text blocks editable inline) |
+| transferred | 1.2 MB, 40 requests | 0.34 MB, 15 requests (incl. Tiptap) |
+| JavaScript (uncompressed) | 3.3 MB | 0.7 MB (Tiptap 0.4) |
+| DOM nodes | 1019 | 383 |
+
+## Development
+
+```bash
+ddev exec --dir /var/www/html/modules/silverstripe-admin-light yarn install
+ddev exec --dir /var/www/html/modules/silverstripe-admin-light yarn build
+# icon font CSS from silverstripe/admin (only after admin updates)
+ddev exec --dir /var/www/html/modules/silverstripe-admin-light yarn icons
+```
+
+`client/dist` is committed, deployments need no Node build.
