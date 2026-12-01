@@ -371,3 +371,21 @@ textarea.al-input { resize: vertical; }
 .al-toggle.is-open .al-toggle__header::before { transform: rotate(90deg); }
 .al-toggle__header:focus-visible { outline: 2px solid var(--al-accent); outline-offset: -2px; }
 .al-toggle__body { padding: 0 12px 12px; }
+
+/* Context menu of the page tree */
+.al-ctxmenu { position: fixed; z-index: 1000; }
+.al-ctxmenu__list {
+  list-style: none; margin: 0; padding: 4px 0; min-width: 200px;
+  background: var(--al-surface); color: var(--al-text);
+  border: 1px solid var(--al-border); border-radius: var(--al-radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 15%);
+}
+.al-ctxmenu__parent { position: relative; }
+.al-ctxmenu__sub { position: absolute; left: calc(100% - 4px); top: -5px; max-height: 60vh; overflow-y: auto; }
+.al-ctxmenu__item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%;
+  padding: 6px 14px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.al-ctxmenu__item--sub::after { content: "\25B8"; color: var(--al-muted); }
+.al-ctxmenu__item:hover, .al-ctxmenu__item:focus-visible, .al-ctxmenu__item[aria-expanded="true"] { background: var(--al-surface-2); outline: none; }
+.al-ctxmenu__item:focus-visible { box-shadow: inset 0 0 0 2px var(--al-accent); }

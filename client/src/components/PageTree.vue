@@ -8,7 +8,7 @@ import { get, state } from '../api.js';
  * level plus every level down to the current page (with siblings), deeper
  * levels load lazily.
  */
-const emit = defineEmits(['open']);
+const emit = defineEmits(['open', 'menu']);
 const element = ref(null);
 const failed = ref('');
 let tree = null;
@@ -84,6 +84,25 @@ function update(data) {
   node.update();
 }
 
+/** Context menu of a node: at the pointer, or below the row for the keyboard. */
+function menuFor(node, event = null) {
+  const row = node._rowElem;
+  const rect = row?.getBoundingClientRect();
+  const x = event ? event.clientX : (rect ? rect.left + 24 : 0);
+  const y = event ? event.clientY : (rect ? rect.bottom : 0);
+  emit('menu', { id: Number(node.key), x, y, returnFocus: element.value?.querySelector('.wb-node-list') || element.value });
+}
+
+function onContextMenu(event) {
+  const node = Wunderbaum.getNode(event);
+  if (!node) {
+    return;
+  }
+  event.preventDefault();
+  node.setFocus();
+  menuFor(node, event);
+}
+
 defineExpose({ select, update, reloadTo });
 
 onMounted(() => {
@@ -122,8 +141,14 @@ onMounted(() => {
         emit('open', Number(e.node.key));
         return false;
       }
+      if (e.node && (e.event.key === 'ContextMenu' || (e.event.key === 'F10' && e.event.shiftKey))) {
+        e.event.preventDefault();
+        menuFor(e.node);
+        return false;
+      }
     },
   });
+  element.value.addEventListener('contextmenu', onContextMenu);
   reloadTo(state.currentId);
 });
 

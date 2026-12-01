@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { boot, pageLink, state } from '../api.js';
+import { boot, pageLink, post, showToast, state } from '../api.js';
 import PageTree from '../components/PageTree.vue';
 import PageEditor from '../components/PageEditor.vue';
 import PreviewPane from '../components/PreviewPane.vue';
 import AddPageForm from '../components/AddPageForm.vue';
 import PageSearch from '../components/PageSearch.vue';
+import TreeMenu from '../components/TreeMenu.vue';
 
 // While search results are shown, they replace the tree.
 const searching = ref(false);
@@ -24,12 +25,16 @@ function fromLocation() {
 // "Add new" form in the work area (URL /admin/pages/add, like the classic admin).
 const adding = ref(/\/pages\/add$/.test(window.location.pathname));
 const addParent = ref(null);
+// Preset of the add form after a failed "Add new page here".
+const addPreset = ref({ type: '', errors: [] });
+const treeMenu = ref(null);
 
 function startAdd() {
   if (!confirmLeave()) {
     return;
   }
   addParent.value = state.currentId;
+  addPreset.value = { type: '', errors: [] };
   adding.value = true;
   state.currentId = null;
   window.history.pushState({ add: true }, '', `${boot.base}/pages/add`);
@@ -40,12 +45,54 @@ function cancelAdd() {
   window.history.back();
 }
 
-async function created(id) {
+async function created(id, push = false) {
+  const wasAdding = adding.value;
   adding.value = false;
   state.currentId = id;
-  window.history.replaceState({ id }, '', pageLink(id));
+  // The add form has its own history entry (/pages/add); replace it.
+  window.history[wasAdding && !push ? 'replaceState' : 'pushState']({ id }, '', pageLink(id));
   await tree.value?.reloadTo(id);
   tree.value?.select(id);
+}
+
+function showMenu({ id, x, y, returnFocus }) {
+  treeMenu.value?.open(id, x, y, returnFocus);
+}
+
+/** "Add new page here": creates the page right away, like the classic tree menu. */
+async function addHere(parentId, type) {
+  if (!confirmLeave()) {
+    return;
+  }
+  try {
+    const result = await post('/add-page', { ParentModeField: 'child', ParentID: parentId, RecordType: type });
+    if (result.errors) {
+      // Show the add form with the choice and the messages.
+      addParent.value = parentId;
+      addPreset.value = { type, errors: result.errors };
+      adding.value = true;
+      state.currentId = null;
+      window.history.pushState({ add: true }, '', `${boot.base}/pages/add`);
+      return;
+    }
+    showToast(result.toast, 'success');
+    await created(result.id, true);
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+async function duplicate(id, children) {
+  if (!confirmLeave()) {
+    return;
+  }
+  try {
+    const result = await post(`/duplicate-page/${id}`, { children: children ? 1 : 0 });
+    showToast(result.toast, 'success');
+    await created(result.id, true);
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
 }
 
 function confirmLeave() {
@@ -115,11 +162,12 @@ onBeforeUnmount(() => {
         <PageSearch :current-id="state.currentId" @open="open" @active="(value) => (searching = value)" />
       </div>
       <div id="al-page-search-slot" class="al-page-search__slot"></div>
-      <PageTree v-show="!searching" ref="tree" @open="open" />
+      <PageTree v-show="!searching" ref="tree" @open="open" @menu="showMenu" />
+      <TreeMenu ref="treeMenu" @edit="open" @add="addHere" @duplicate="duplicate" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
       <div class="al-main">
-        <AddPageForm v-if="adding" :parent-id="addParent" @created="created" @cancel="cancelAdd" />
+        <AddPageForm v-if="adding" :key="addPreset.errors.length + addPreset.type" :parent-id="addParent" :record-type="addPreset.type" :errors="addPreset.errors" @created="created" @cancel="cancelAdd" />
         <PageEditor v-else-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
         <template v-else>
           <h1 class="al-visually-hidden">Pages</h1>

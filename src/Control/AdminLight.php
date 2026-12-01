@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Control;
 
+use SilverStripe\Core\Environment;
 use Atwx\AdminLight\Forms\SchemaBuilder;
 use SilverStripe\Admin\AdminRootController;
 use SilverStripe\Admin\CMSMenu;
@@ -150,6 +151,8 @@ class AdminLight extends Controller
         'apiImport',
         'apiAddPage',
         'apiPageSearch',
+        'apiPageMenu',
+        'apiDuplicatePage',
     ];
 
     private static array $url_handlers = [
@@ -162,6 +165,8 @@ class AdminLight extends Controller
         'api/import' => 'apiImport',
         'api/add-page' => 'apiAddPage',
         'api/page-search' => 'apiPageSearch',
+        'api/page-menu/$ID!' => 'apiPageMenu',
+        'api/duplicate-page/$ID!' => 'apiDuplicatePage',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -801,6 +806,11 @@ class AdminLight extends Controller
                 return $this->json(['error' => 'You cannot create pages at the top level'], 403);
             }
             $form->loadDataFrom($data);
+            // Validate like a regular submission of the add form (extensions add fields).
+            $result = $form->validate();
+            if (!$result->isValid()) {
+                return $this->json(['errors' => FormSchema::singleton()->getErrors($result)], 422);
+            }
             $response = $form->doAdd($data, $form);
             // Ajax redirects carry the URL in X-ControllerURL (see AdminController::redirect()).
             $target = (string) ($response->getHeader('X-ControllerURL') ?: $response->getHeader('Location'));
@@ -828,7 +838,12 @@ class AdminLight extends Controller
         $recordType = $form->Fields()->dataFieldByName('RecordType');
         $types = [];
         foreach ($recordType->getSource() as $class => $title) {
-            $types[] = ['value' => $class, 'title' => (string) $title, 'disabled' => in_array($class, $disallowed, true)];
+            $types[] = [
+                'value' => $class,
+                'title' => (string) $title,
+                'name' => singleton($class)->i18n_singular_name(),
+                'disabled' => in_array($class, $disallowed, true),
+            ];
         }
         $parentField = $form->Fields()->dataFieldByName('ParentID');
         if ($parent) {
@@ -1267,6 +1282,79 @@ class AdminLight extends Controller
     /**
      * A page by ID: the draft, or for archived pages their latest version.
      */
+    /**
+     * Items of the tree's context menu for one page: the page types that can be
+     * added under it and whether it can be duplicated (like the classic tree menu).
+     */
+    public function apiPageMenu(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        $record = SiteTree::get()->byID((int) $request->param('ID'));
+        if (!$record) {
+            return $this->json(['error' => 'Page not found'], 404);
+        }
+        $childTypes = [];
+        foreach (array_keys((array) $record->allowedChildren()) as $class) {
+            if (singleton($class)->canCreate(null, ['Parent' => $record])) {
+                $childTypes[] = ['value' => $class, 'name' => singleton($class)->i18n_singular_name()];
+            }
+        }
+        $parent = $record->getParent() ?? SiteTree::singleton();
+        return $this->json([
+            'id' => (int) $record->ID,
+            'canEdit' => (bool) $record->canEdit(),
+            'childTypes' => $childTypes,
+            'canDuplicate' => (bool) $record->canCreate(null, ['Parent' => $parent]),
+            'hasChildren' => $record->AllChildrenIncludingDeleted()->exists(),
+            'titles' => [
+                'edit' => _t(self::class . '.EditThisPage', 'Edit this page'),
+                'add' => _t(self::class . '.AddPageHere', 'Add new page here'),
+                'duplicate' => _t(self::class . '.Duplicate', 'Duplicate'),
+                'only' => _t(self::class . '.DuplicateOnly', 'This page only'),
+                'children' => _t(self::class . '.DuplicateWithChildren', 'This page and subpages'),
+            ],
+        ]);
+    }
+
+    /**
+     * Duplicates a page, with its subpages on "children=1" (CMSMain::duplicate()
+     * and duplicatewithchildren()).
+     */
+    public function apiDuplicatePage(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        if (!$request->isPOST() || !SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $record = SiteTree::get()->byID((int) $request->param('ID'));
+        if (!$record) {
+            return $this->json(['error' => 'Page not found'], 404);
+        }
+        if (!$record->canCreate(null, ['Parent' => $record->getParent() ?? SiteTree::singleton()])) {
+            return $this->json(['error' => 'No permission to duplicate this page'], 403);
+        }
+        $withChildren = (bool) $request->postVar('children');
+        if ($withChildren) {
+            Environment::increaseTimeLimitTo();
+            $new = $record->duplicateWithChildren();
+            $toast = _t(LeftAndMain::class . '.DUPLICATED_RECORD_WITH_CHILDREN', 'Duplicated {name} "{title}" and children', [
+                'name' => $new->i18n_singular_name(),
+                'title' => $new->Title,
+            ]);
+        } else {
+            $new = $record->duplicate();
+            $toast = _t(LeftAndMain::class . '.DUPLICATED_RECORD', 'Duplicated {name} "{title}"', [
+                'name' => $new->i18n_singular_name(),
+                'title' => $new->Title,
+            ]);
+        }
+        return $this->json(['id' => (int) $new->ID, 'toast' => $toast]);
+    }
+
     protected function findPage(int $id): ?SiteTree
     {
         if (!$id) {
