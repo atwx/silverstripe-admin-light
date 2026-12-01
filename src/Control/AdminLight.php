@@ -131,6 +131,10 @@ class AdminLight extends Controller
         'EditorMembers' => ['CanEditType' => 'OnlyTheseMembers'],
         'CreateTopLevelGroups' => ['CanCreateTopLevelType' => 'OnlyTheseUsers'],
         'CreateTopLevelMembers' => ['CanCreateTopLevelType' => 'OnlyTheseMembers'],
+        // RedirectorPage: the target field of the chosen redirection type
+        'LinkToID' => ['RedirectionType' => 'Internal'],
+        'ExternalURL' => ['RedirectionType' => 'External'],
+        'LinkToFile' => ['RedirectionType' => 'File'],
     ];
 
     private static array $allowed_actions = [

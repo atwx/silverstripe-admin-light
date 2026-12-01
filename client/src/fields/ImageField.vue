@@ -84,9 +84,10 @@ async function onUpload(event) {
     </div>
     <p v-if="error" class="al-message al-message--error">{{ error }}</p>
     <div v-if="open" class="al-img__browser">
-      <form class="al-img__search" @submit.prevent="search">
-        <input v-model="query" class="al-input" type="search" placeholder="Search images" aria-label="Search images">
-      </form>
+      <!-- Not a <form>: the field sits inside the page form. -->
+      <div class="al-img__search">
+        <input v-model="query" class="al-input" type="search" placeholder="Search images" aria-label="Search images" @keydown.enter.prevent="search">
+      </div>
       <p v-if="busy" class="al-hint">Loading…</p>
       <div class="al-img__grid">
         <button v-for="file in files" :key="file.id" type="button" class="al-img__tile" :class="{ 'is-selected': file.id === currentId }" :title="file.title" @click="choose(file)">
