@@ -347,7 +347,7 @@ class AdminLight extends Controller
         if (is_string($className) && $className !== $record->ClassName
             && in_array('ClassName', (array) $request->postVar('_fields'), true)
             && $classField instanceof SelectField && !$classField->isReadonly()
-            && array_key_exists($className, $classField->getSourceAsArray())
+            && array_key_exists($className, (array) $classField->getSource())
         ) {
             $record = $record->newClassInstance($className);
             $form = $this->buildForm($record, $which);
