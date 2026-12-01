@@ -270,7 +270,12 @@ class AdminLight extends Controller
             'unsavedChanges' => Config::inst()->get(UnsavedChangesIndicator::class, 'minutes') ?: ['notice' => 5, 'warning' => 10],
             'profile' => isset($sections['myprofile']) ? $this->Link('myprofile') : null,
             'takeover' => (bool) static::config()->get('take_over_admin'),
-            'logout' => SecurityToken::inst()->addToUrl(Controller::join_links(Director::baseURL(), Security::logout_url())),
+            // Back to the admin after logging in again (LeftAndMain::LogoutURL()).
+            'logout' => SecurityToken::inst()->addToUrl(Controller::join_links(
+                Director::baseURL(),
+                Security::logout_url(),
+                '?' . http_build_query(['BackURL' => AdminRootController::admin_url()])
+            )),
             'base' => $this->Link(),
             'api' => $this->Link('api'),
             'classicAdmin' => $this->classicLink(),

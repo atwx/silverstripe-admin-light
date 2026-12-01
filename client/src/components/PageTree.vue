@@ -103,7 +103,19 @@ function onContextMenu(event) {
   menuFor(node, event);
 }
 
-defineExpose({ select, update, reloadTo });
+/** Show the children of a page (after duplicating it with its subpages). */
+async function expand(id) {
+  const node = tree?.findKey(String(id));
+  if (node && !node.isExpanded()) {
+    try {
+      await node.setExpanded(true);
+    } catch {
+      // A lazy load that failed shows its error in the node.
+    }
+  }
+}
+
+defineExpose({ select, update, reloadTo, expand });
 
 onMounted(() => {
   tree = new Wunderbaum({

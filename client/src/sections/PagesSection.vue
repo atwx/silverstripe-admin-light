@@ -90,6 +90,9 @@ async function duplicate(id, children) {
     const result = await post(`/duplicate-page/${id}`, { children: children ? 1 : 0 });
     showToast(result.toast, 'success');
     await created(result.id, true);
+    if (children) {
+      await tree.value?.expand(result.id);
+    }
   } catch (e) {
     showToast(e.message, 'error');
   }

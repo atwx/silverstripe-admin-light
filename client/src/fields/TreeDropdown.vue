@@ -72,7 +72,8 @@ function onSelect(event) {
   </select>
 
   <div v-else ref="root" class="al-treedd">
-    <div class="al-treedd__value">
+    <!-- "treedropdownfield__value-container": class of the classic field (Behat steps read it). -->
+    <div class="al-treedd__value treedropdownfield__value-container">
       <span v-for="id in ids" :key="id" class="al-treedd__chip">
         <span>{{ titles[id]?.title || '#' + id }}</span>
         <span v-if="!multiple && titles[id]?.path?.length > 1" class="al-treedd__path">{{ titles[id].path.slice(0, -1).join(' / ') }}</span>
