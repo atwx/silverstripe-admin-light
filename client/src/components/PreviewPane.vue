@@ -19,7 +19,18 @@ let observer = null;
 
 const width = computed(() => WIDTHS[state.device] || WIDTHS.desktop);
 const scale = computed(() => Math.min(1, (paneWidth.value - 24) / width.value));
-const src = ref(state.previewUrl);
+// Draft or published version of the page.
+const stage = ref('Stage');
+function stageUrl(url) {
+  return url ? url.replace(/([?&]stage=)Stage\b/, `$1${stage.value}`) : url;
+}
+const src = ref(stageUrl(state.previewUrl));
+function setStage(value) {
+  stage.value = value;
+  loading.value = true;
+  scrollY = 0;
+  src.value = stageUrl(state.previewUrl);
+}
 
 function doc() {
   try {
@@ -33,11 +44,11 @@ function reload() {
   const current = doc();
   scrollY = current?.defaultView?.scrollY || 0;
   loading.value = true;
-  if (src.value === state.previewUrl && frame.value?.contentWindow) {
+  if (src.value === stageUrl(state.previewUrl) && frame.value?.contentWindow) {
     frame.value.contentWindow.location.reload();
   } else {
     scrollY = 0;
-    src.value = state.previewUrl;
+    src.value = stageUrl(state.previewUrl);
   }
 }
 
@@ -88,10 +99,10 @@ function highlight(id, scroll = false) {
 
 watch(() => state.previewVersion, reload);
 watch(() => state.previewUrl, (url) => {
-  if (url !== src.value) {
+  if (stageUrl(url) !== src.value) {
     scrollY = 0;
     loading.value = true;
-    src.value = url;
+    src.value = stageUrl(url);
   }
 });
 watch(() => state.blockFromEditor, (value) => value && highlight(value.id, true));
@@ -104,13 +115,19 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-  <section ref="pane" class="al-preview" aria-label="Preview">
+  <!-- "cms-preview", "cms-preview-controls", iframe name: classic names (Behat). -->
+  <section ref="pane" class="al-preview cms-preview" aria-label="Preview">
+    <div class="al-preview__controls cms-preview-controls al-segments al-segments--small" role="group" aria-label="Version">
+      <button type="button" :aria-pressed="stage === 'Stage'" :class="{ 'is-active': stage === 'Stage' }" @click="setStage('Stage')">Draft</button>
+      <button type="button" :aria-pressed="stage === 'Live'" :class="{ 'is-active': stage === 'Live' }" @click="setStage('Live')">Published</button>
+    </div>
     <div class="al-preview__stage" :style="{ width: width * scale + 'px' }">
       <iframe
         v-if="src"
         ref="frame"
         :src="src"
-        title="Page preview (draft)"
+        name="cms-preview-iframe"
+        :title="stage === 'Live' ? 'Page preview (published)' : 'Page preview (draft)'"
         class="al-preview__frame"
         :style="{ width: width + 'px', height: `calc((100% ) / ${scale})`, transform: `scale(${scale})` }"
         @load="onLoad"
