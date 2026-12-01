@@ -178,14 +178,15 @@ export const ReadonlyValue = {
     return () => {
       const field = props.field;
       if (field.component === 'HtmlReadonlyField') {
-        return h('div', { class: 'al-readonly al-readonly--html', innerHTML: field.value ?? '' });
+        return h('div', { id: field.id, class: 'al-readonly al-readonly--html readonly', innerHTML: field.value ?? '' });
       }
       let value = field.value;
       const match = options(field).find((option) => String(option.value) === String(value));
       if (match) {
         value = match.title;
       }
-      return h('div', { class: 'al-readonly' }, value === null || value === '' ? '–' : String(value));
+      // ID and "readonly" class like the classic readonly fields.
+      return h('div', { id: field.id, class: 'al-readonly readonly' }, value === null || value === '' ? '–' : String(value));
     };
   },
 };

@@ -31,6 +31,49 @@ provideFormState(searchForm);
 const search = computed(() => data.value.search);
 const hasFilter = computed(() => Object.keys(search.value?.filters || {}).length > 0);
 const filterCount = computed(() => Object.keys(search.value?.filters || {}).length);
+
+/** Active filters as "Title: value" tags (field titles from the search form). */
+const filterTags = computed(() => {
+  const titles = {};
+  const walkNodes = (nodes) => (nodes || []).forEach((node) => {
+    if (node.children) {
+      walkNodes(node.children);
+    }
+    if (node.name) {
+      titles[node.name] = node.title || node.name;
+    }
+  });
+  walkNodes(search.value?.fields);
+  return Object.entries(search.value?.filters || {}).map(([name, value]) => ({
+    name,
+    label: name === search.value.generalField ? String(value) : `${String(titles[name] || name).replace(/<[^>]+>/g, '')}: ${Array.isArray(value) ? value.join(', ') : value}`,
+  }));
+});
+
+function removeFilter(name) {
+  searchForm.values[name] = null;
+  runSearch();
+}
+
+const searchboxId = computed(() => `${data.value.name}Search_searchbox`);
+const pageRange = computed(() => {
+  const { page, perPage, total } = data.value;
+  if (!total) {
+    return '';
+  }
+  const from = perPage ? (page - 1) * perPage + 1 : 1;
+  const to = perPage ? Math.min(total, page * perPage) : total;
+  return `View ${from}–${to} of ${total}`;
+});
+const pageInput = ref(null);
+function onPageInput(event) {
+  const page = Math.min(Math.max(1, parseInt(event.target.value, 10) || 1), pages.value);
+  if (page !== data.value.page) {
+    goTo(page);
+  } else {
+    event.target.value = page;
+  }
+}
 // The filter panel shows all filter fields at once. Open/closed is kept with
 // the table state while the section is open.
 const searchOpen = ref(tables?.state[props.field.data.name]?.filtersOpen ?? hasFilter.value);
@@ -241,18 +284,25 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
         @click="toggleSearch"
       >Filter<span v-if="filterCount" class="al-dt__badge"> ({{ filterCount }} active)</span></button>
     </div>
+    <!-- "search-box__tags": class of the classic filter tags. -->
+    <ul v-if="filterTags.length" class="al-dt__tags search-box__tags" aria-label="Active filters">
+      <li v-for="tag in filterTags" :key="tag.name" class="al-dt__tag">
+        <span>{{ tag.label }}</span>
+        <button type="button" :aria-label="`Remove filter ${tag.label}`" @click="removeFilter(tag.name)">×</button>
+      </li>
+    </ul>
 
     <!-- Not a <form>: tables sit inside the section/record form. Enter in a field searches. -->
     <div v-if="search" v-show="searchOpen" :id="`${data.id}__searchbar`" class="al-dt__search" role="search" :aria-label="`Search and filter ${data.title || data.name}`" @keydown.enter="onSearchEnter">
       <div class="al-dt__filters">
-        <div class="al-dt__general">
+        <div :id="searchboxId" class="al-dt__general">
           <label class="al-label" :for="`${data.id}__search`">Search</label>
           <input
             :id="`${data.id}__search`"
             v-model="searchForm.values[search.generalField]"
             class="al-input"
             type="search"
-            :name="search.generalField"
+            :name="search.generalField.replace(/^Search__/, 'SearchBox__')"
             :placeholder="search.placeholder"
           >
         </div>
@@ -261,7 +311,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
       <div class="al-dt__searchactions">
         <button type="button" class="al-btn al-btn--primary" @click="runSearch">Search</button>
         <button type="button" class="al-btn" :disabled="!hasFilter" @click="resetSearch">Reset</button>
-        <button type="button" class="al-btn" title="Close" aria-label="Clear and close search" @click="closeSearch">Close</button>
+        <button type="button" class="al-btn search-box__cancel" title="Close" aria-label="Clear and close search" @click="closeSearch">Close</button>
       </div>
     </div>
 
@@ -272,8 +322,15 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
         <caption v-if="data.title" class="al-visually-hidden">{{ data.title }}</caption>
         <thead>
           <tr>
-            <th v-for="column in data.columns" :key="column.name" scope="col" :aria-sort="ariaSort(column)">
-              <button v-if="column.sortable && !data.readOnly" type="button" class="al-dt__sort" @click="sortBy(column)">
+            <th
+              v-for="column in data.columns"
+              :key="column.name"
+              scope="col"
+              :class="[`col-${column.name.replace(/\./g, '-')}`, column.sortable ? `col-action_SetOrder${column.name}` : '']"
+              :aria-sort="ariaSort(column)"
+            >
+              <!-- IDs/classes of the classic GridField (Behat steps use them). -->
+              <button v-if="column.sortable && !data.readOnly" :id="`action_SetOrder${column.name}`" type="button" class="al-dt__sort" @click="sortBy(column)">
                 {{ column.title }}<span class="al-dt__sorticon" aria-hidden="true">{{ data.sort?.column === column.name ? (data.sort.dir === 'desc' ? '▼' : '▲') : '' }}</span>
               </button>
               <template v-else>{{ column.title }}</template>
@@ -281,11 +338,11 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
             <th v-if="hasActions" scope="col" class="al-dt__actions-col"><span class="al-visually-hidden">Actions</span></th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-for="row in rows" :key="row.id" :class="{ 'is-link': row.link }" @click="open(row, $event)">
+        <tbody class="ss-gridfield-items">
+          <tr v-for="row in rows" :key="row.id" class="ss-gridfield-item" :class="{ 'is-link': row.link }" @click="open(row, $event)">
             <!-- Cell HTML straight in the cell, as in the classic GridField (Behat steps
                  find a row by the element holding its text and look for buttons next to it). -->
-            <td v-for="(cell, index) in row.cells" :key="data.columns[index]?.name || index" v-html="cell"></td>
+            <td v-for="(cell, index) in row.cells" :key="data.columns[index]?.name || index" :class="`col-${(data.columns[index]?.name || '').replace(/\./g, '-')}`" v-html="cell"></td>
             <td v-if="hasActions" class="al-dt__actions">
               <!-- Rows open on click; this link is the way in for keyboard and screen readers. -->
               <a v-if="row.link" class="al-btn al-btn--small al-dt__open" :href="adminLink(row.link)" :aria-label="`Edit ${rowLabel(row)}`" @click.prevent="navigate(row.link)">Edit</a>
@@ -313,10 +370,15 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
       <p v-else class="al-hint">{{ hasFilter ? 'No results.' : 'No entries.' }}</p>
     </div>
 
-    <nav v-if="pages > 1" class="al-dt__pager" :aria-label="`Pages of ${data.title || data.name}`">
-      <button type="button" class="al-btn al-btn--small" :disabled="data.page <= 1" title="Previous page" @click="goTo(data.page - 1)">‹</button>
-      <span>Page {{ data.page }} of {{ pages }} ({{ data.total }})</span>
-      <button type="button" class="al-btn al-btn--small" :disabled="data.page >= pages" title="Next page" @click="goTo(data.page + 1)">›</button>
+    <nav v-if="data.perPage && data.total" class="al-dt__pager" :aria-label="`Pages of ${data.title || data.name}`">
+      <button id="action_pagination_prev" type="button" class="al-btn al-btn--small" :disabled="data.page <= 1" title="Previous page" @click="goTo(data.page - 1)">‹</button>
+      <span class="pagination-page-number">
+        <label :for="`${data.id}__page`">Page</label>
+        <input :id="`${data.id}__page`" ref="pageInput" class="al-input al-dt__pageinput" type="number" min="1" :max="pages" :value="data.page" @change="onPageInput">
+        of {{ pages }}
+      </span>
+      <button id="action_pagination_next" type="button" class="al-btn al-btn--small" :disabled="data.page >= pages" title="Next page" @click="goTo(data.page + 1)">›</button>
+      <span class="pagination-records-number" aria-live="polite">{{ pageRange }}</span>
     </nav>
   </section>
 </template>

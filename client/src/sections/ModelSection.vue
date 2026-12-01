@@ -24,7 +24,24 @@ const busy = ref('');
 const error = ref('');
 const message = ref(null);
 const loadKey = ref(0);
-const gridState = reactive({});
+// Table states per GridField name. Kept in sessionStorage per section, so a
+// search survives leaving the section and browser back/forward (per tab).
+const storageKey = `al-grid-state:${props.path.split('/')[0]}`;
+function readState() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(storageKey) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+const gridState = reactive(readState());
+watch(gridState, (value) => {
+  try {
+    window.sessionStorage.setItem(storageKey, JSON.stringify(value));
+  } catch {
+    // Storage unavailable: the state just lives while the section is open.
+  }
+}, { deep: true });
 // Message of the last action, shown by the form we navigate to (e.g. after "Create").
 let carryMessage = null;
 const form = useFormState();
@@ -39,6 +56,11 @@ defineExpose({ dirty });
 const isItem = computed(() => payload.value?.kind === 'item');
 const tabs = computed(() => payload.value?.section?.tabs || []);
 const crumbs = computed(() => payload.value?.breadcrumbs || []);
+// The list (or parent record) of a record form.
+const backPath = computed(() => (isItem.value
+  ? payload.value.path.replace(/\/(EditForm|ItemEditForm)\/field\/[\w-]+\/item\/[^/]+$/, '')
+  : null));
+const formId = computed(() => (isItem.value ? 'Form_ItemEditForm' : 'Form_EditForm'));
 
 function params() {
   return { path: props.path, state: JSON.stringify(gridState) };
@@ -58,6 +80,11 @@ provide('dataTables', {
 
 function apply(data) {
   payload.value = data;
+  // The list page of the record shown (after previous/next across pages).
+  const list = data.nav?.list;
+  if (list) {
+    gridState[list.grid] = { ...(gridState[list.grid] || {}), page: list.page };
+  }
   form.apply(data);
   error.value = form.generalError.value;
   loadKey.value++;
@@ -154,11 +181,31 @@ watch(() => [props.path, state.locale], load, { immediate: true });
         </ol>
       </nav>
       <div class="al-editor__title">
+        <a v-if="backPath" :href="adminLink(backPath)" class="al-btn al-btn--small toolbar__back-button" aria-label="Back to the list" title="Back to the list" @click="go(backPath, $event)">←</a>
         <h1>{{ isItem ? payload.title : payload.section.title }}</h1>
-        <nav v-if="isItem && payload.nav" class="al-record-nav" aria-label="Records">
-          <a v-if="payload.nav.prev" :href="adminLink(payload.nav.prev)" class="al-btn al-btn--small" aria-label="Go to previous record" title="Go to previous record" @click="go(payload.nav.prev, $event)">‹</a>
-          <a v-if="payload.nav.next" :href="adminLink(payload.nav.next)" class="al-btn al-btn--small" aria-label="Go to next record" title="Go to next record" @click="go(payload.nav.next, $event)">›</a>
-          <a v-if="payload.nav.add" :href="adminLink(payload.nav.add)" class="al-btn al-btn--small" aria-label="Add new record" title="Add new record" @click="go(payload.nav.add, $event)">+</a>
+        <!-- Classes/IDs of the classic record navigation (Behat steps use them). -->
+        <nav v-if="isItem && payload.nav" id="Form_ItemEditForm_PreviousAndNextGroup_Holder" class="al-record-nav" aria-label="Records">
+          <component
+            :is="payload.nav.prev ? 'a' : 'span'"
+            :href="payload.nav.prev ? adminLink(payload.nav.prev) : null"
+            class="al-btn al-btn--small action--previous"
+            :class="{ disabled: !payload.nav.prev }"
+            :aria-disabled="payload.nav.prev ? null : 'true'"
+            aria-label="Go to previous record"
+            title="Go to previous record"
+            @click="payload.nav.prev && go(payload.nav.prev, $event)"
+          >‹</component>
+          <component
+            :is="payload.nav.next ? 'a' : 'span'"
+            :href="payload.nav.next ? adminLink(payload.nav.next) : null"
+            class="al-btn al-btn--small action--next"
+            :class="{ disabled: !payload.nav.next }"
+            :aria-disabled="payload.nav.next ? null : 'true'"
+            aria-label="Go to next record"
+            title="Go to next record"
+            @click="payload.nav.next && go(payload.nav.next, $event)"
+          >›</component>
+          <a v-if="payload.nav.add" :href="adminLink(payload.nav.add)" class="al-btn al-btn--small action--new" aria-label="Add new record" title="Add new record" @click="go(payload.nav.add, $event)">+</a>
         </nav>
       </div>
       <div :id="headerTabsId" class="al-header-tabs cms-content-header-tabs"></div>
@@ -181,19 +228,23 @@ watch(() => [props.path, state.locale], load, { immediate: true });
 
     <form
       v-if="payload"
-      :id="isItem ? 'Form_ItemEditForm' : 'Form_EditForm'"
+      :id="formId"
       class="al-form"
       :class="{ 'is-loading': loading }"
       novalidate
       @submit.prevent="submit(defaultAction)"
     >
-      <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+      <!-- A fieldset like the classic form: messages sit outside it. -->
+      <fieldset class="al-form__fields">
+        <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+      </fieldset>
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>
 
-    <footer v-if="payload && payload.actions.length" class="al-actions">
+    <footer v-if="payload && payload.actions.length" class="al-actions btn-toolbar">
       <button
         v-for="action in payload.actions"
+        :id="`${formId}_action_${action.name}`"
         :key="action.name"
         type="button"
         class="al-btn"

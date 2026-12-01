@@ -87,13 +87,16 @@ onMounted(load);
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
     <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading }" novalidate @submit.prevent="submit(defaultAction)">
-      <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+      <fieldset class="al-form__fields">
+        <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+      </fieldset>
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>
 
-    <footer v-if="payload" class="al-actions">
+    <footer v-if="payload" class="al-actions btn-toolbar">
       <button
         v-for="action in payload.actions"
+        :id="`Form_EditForm_action_${action.name}`"
         :key="action.name"
         type="button"
         class="al-btn"

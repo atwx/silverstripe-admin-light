@@ -824,6 +824,14 @@ class AdminLight extends Controller
             if ($record->isInDB() && $detail->getShowAdd() && $record->canCreate()) {
                 $nav['add'] = $resolved['gridPath'] . '/item/new';
             }
+            // The list page of this record, so "back to the list" shows it after
+            // previous/next went across a page boundary.
+            if ($record->isInDB()) {
+                $page = GridFieldData::singleton()->pageOf($itemRequest->getGridField(), (int) $record->ID);
+                if ($page) {
+                    $nav['list'] = ['grid' => $itemRequest->getGridField()->getName(), 'page' => $page];
+                }
+            }
         }
 
         $message = $form->getMessage() ? ['text' => (string) $form->getMessage(), 'type' => (string) $form->getMessageType()] : null;

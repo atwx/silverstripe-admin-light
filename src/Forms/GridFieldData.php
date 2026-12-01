@@ -145,6 +145,26 @@ class GridFieldData
     }
 
     /**
+     * The page (1-based) of the filtered and sorted list that holds a record.
+     */
+    public function pageOf(GridField $gridField, int $id): ?int
+    {
+        $paginator = $gridField->getConfig()->getComponentByType(GridFieldPaginator::class);
+        $perPage = $paginator ? (int) $paginator->getItemsPerPage() : 0;
+        if (!$perPage) {
+            return null;
+        }
+        $list = $gridField->getList();
+        foreach ($gridField->getComponents() as $component) {
+            if ($component instanceof GridField_DataManipulator && !$component instanceof GridFieldPaginator) {
+                $list = $component->getManipulatedData($gridField, $list);
+            }
+        }
+        $index = array_search($id, array_map('intval', $list->column('ID')), true);
+        return $index === false ? null : intdiv($index, $perPage) + 1;
+    }
+
+    /**
      * Executes a row action by its StateID name ("action_gridFieldAlterAction?StateID=…").
      *
      * @return bool false if the action is unknown (expired state)

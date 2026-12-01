@@ -312,3 +312,7 @@ textarea.al-input { resize: vertical; }
 .al-permissions__note { color: var(--al-muted); }
 .al-header-tabs:empty { display: none; }
 .al-header-tabs .al-tabs { margin: 0; padding: 0; border-bottom: 1px solid var(--al-border); background: transparent; }
+
+.al-form__fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.al-record-nav .disabled { opacity: .45; cursor: default; }
+.toolbar__back-button { margin-right: 8px; text-decoration: none; }

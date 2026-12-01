@@ -25,7 +25,8 @@ function activeTab(set) {
   <template v-for="node in nodes" :key="node.kind + ':' + (node.name || node.id)">
     <div v-if="node.kind === 'tabset'" class="al-tabset">
       <Teleport defer :to="headerTabs || 'body'" :disabled="!headerTabs || depth > 0">
-      <div v-if="node.tabs.length > 1" class="al-tabs" role="tablist">
+      <!-- "ui-tabs-nav": class of the classic tab bars (Behat steps click tabs in it). -->
+      <div v-if="node.tabs.length > 1" class="al-tabs ui-tabs-nav" role="tablist">
         <button
           v-for="tab in node.tabs"
           :key="tab.name"
