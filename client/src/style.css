@@ -297,7 +297,7 @@ textarea.al-input { resize: vertical; }
 .al-btn--danger { color: var(--al-danger); }
 
 /* Toasts */
-.al-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+.al-toasts { position: fixed; right: 16px; top: 72px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
 .al-toasts .toast { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px 10px 16px; border-radius: var(--al-radius); background: #1f2a37; color: #fff; box-shadow: 0 6px 20px rgb(0 0 0 / 20%); }
 .al-toasts .toast--success { border-left: 4px solid #3ccb7f; }
 .al-toasts .toast--error { border-left: 4px solid #f97066; }

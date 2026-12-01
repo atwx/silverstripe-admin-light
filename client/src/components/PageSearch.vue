@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { get, pageLink } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
@@ -75,6 +75,13 @@ function onEnter(event) {
     search();
   }
 }
+
+// Opening another page (in the tree) closes a panel that has no results yet.
+watch(() => props.currentId, () => {
+  if (open.value && !results.value) {
+    open.value = false;
+  }
+});
 
 defineExpose({ toggle, open });
 </script>
