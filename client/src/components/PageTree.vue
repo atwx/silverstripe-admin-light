@@ -184,6 +184,8 @@ function setBatch(on) {
     emit('selection', 0);
   }
   tree.setOption('checkbox', on);
+  // Rows rendered before (or reloaded after) the switch get their checkboxes too.
+  tree.update('any');
 }
 
 function selectedIds() {
