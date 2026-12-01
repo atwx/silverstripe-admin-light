@@ -36,4 +36,6 @@ const model = computed({
     </div>
     <component :is="component" v-else v-model="model" :field="field" :invalid="!!message" />
   </template>
+  <!-- Hidden by a condition: the holder stays in the page, empty (like a hidden classic field). -->
+  <div v-else-if="component && withHolder && field.holderId" :id="field.holderId" class="al-field" hidden></div>
 </template>

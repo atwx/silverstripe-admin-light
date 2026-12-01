@@ -10,6 +10,9 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 
 const data = props.field.data || {};
+// "image" (thumbnails, images only) or "file" (any file).
+const isImage = data.kind === 'image';
+const noun = isImage ? 'image' : 'file';
 const known = ref(Object.fromEntries((data.files || []).map((file) => [file.id, file])));
 const open = ref(false);
 const files = ref([]);
@@ -30,7 +33,7 @@ async function browse() {
 async function search() {
   busy.value = true;
   try {
-    files.value = (await get('/files', { q: query.value })).files;
+    files.value = (await get('/files', { q: query.value, kind: data.kind })).files;
     files.value.forEach((file) => { known.value[file.id] = file; });
   } catch (e) {
     error.value = e.message;
@@ -55,6 +58,7 @@ async function onUpload(event) {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('folder', data.folder || '');
+  formData.append('kind', data.kind);
   try {
     choose((await upload('/upload', formData)).file);
   } catch (e) {
@@ -67,17 +71,18 @@ async function onUpload(event) {
 </script>
 
 <template>
-  <Unsupported v-if="data.kind !== 'image'" :field="field" />
+  <Unsupported v-if="data.kind !== 'image' && data.kind !== 'file'" :field="field" />
   <div v-else class="al-img">
     <div class="al-img__current">
       <img v-if="current?.thumb" :src="current.thumb" alt="" class="al-img__thumb">
-      <span v-else class="al-img__empty">No image</span>
+      <span v-else-if="isImage || !current" class="al-img__empty">No {{ noun }}</span>
       <div class="al-img__meta">
         <span v-if="current">{{ current.title || current.name }}</span>
         <span v-else-if="currentId">#{{ currentId }}</span>
         <div v-if="!field.readOnly" class="al-img__actions">
-          <button type="button" class="al-btn al-btn--small" :aria-expanded="open" @click="browse">Choose…</button>
-          <label class="al-btn al-btn--small">Upload…<input type="file" accept="image/*" class="al-visually-hidden" @change="onUpload"></label>
+          <!-- Wording of the classic UploadField. -->
+          <button type="button" class="al-btn al-btn--small" :aria-expanded="open" @click="browse">Choose existing</button>
+          <label class="al-btn al-btn--small">Upload new<input type="file" :accept="isImage ? 'image/*' : null" class="al-visually-hidden" @change="onUpload"></label>
           <button v-if="currentId" type="button" class="al-btn al-btn--small al-btn--quiet" @click="emit('update:modelValue', { Files: [] })">Remove</button>
         </div>
       </div>
@@ -86,7 +91,7 @@ async function onUpload(event) {
     <div v-if="open" class="al-img__browser">
       <!-- Not a <form>: the field sits inside the page form. -->
       <div class="al-img__search">
-        <input v-model="query" class="al-input" type="search" placeholder="Search images" aria-label="Search images" @keydown.enter.prevent="search">
+        <input v-model="query" class="al-input" type="search" placeholder="Search" :aria-label="'Search ' + noun + 's'" @keydown.enter.prevent="search">
       </div>
       <p v-if="busy" class="al-hint">Loading…</p>
       <div class="al-img__grid">

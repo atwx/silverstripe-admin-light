@@ -6,6 +6,8 @@ namespace Atwx\AdminLight\Forms;
 
 use SilverStripe\AssetAdmin\Forms\UploadField;
 use SilverStripe\Assets\File;
+use SilverStripe\Core\Injector\Injector;
+use SilverStripe\Assets\Folder;
 use SilverStripe\Assets\Image;
 use SilverStripe\Assets\Upload;
 use SilverStripe\Control\HTTPRequest;
@@ -57,6 +59,9 @@ class AssetLinkFieldsExtension extends Extension
         }
         if (class_exists(UploadField::class) && $field instanceof UploadField && !$field->getIsMultiUpload()) {
             $file = $field->getItems()->first();
+            // Images get thumbnails and an image picker, other relations any file.
+            $relationClass = $field->getRecord()?->getRelationClass($field->getName());
+            $kind = !$relationClass || is_a($relationClass, Image::class, true) ? 'image' : 'file';
             $custom = [
                 'id' => $field->ID(),
                 'title' => $field->Title(),
@@ -66,7 +71,7 @@ class AssetLinkFieldsExtension extends Extension
                 'readOnly' => $field->isReadonly(),
                 'value' => ['Files' => $file ? [(int) $file->ID] : []],
                 'data' => [
-                    'kind' => 'image',
+                    'kind' => $kind,
                     'folder' => $field->getFolderName(),
                     'files' => $file ? [self::fileInfo($file)] : [],
                 ],
@@ -94,7 +99,10 @@ class AssetLinkFieldsExtension extends Extension
 
     public function apiFiles(HTTPRequest $request): HTTPResponse
     {
-        $images = Image::get()->sort('LastEdited', 'DESC');
+        // Images (default) or any file (kind=file); folders are no files to link.
+        $images = $request->getVar('kind') === 'file'
+            ? File::get()->exclude('ClassName', Folder::class)->sort('LastEdited', 'DESC')
+            : Image::get()->sort('LastEdited', 'DESC');
         if ($q = trim((string) $request->getVar('q'))) {
             $images = $images->filterAny(['Title:PartialMatch' => $q, 'Name:PartialMatch' => $q]);
         }
@@ -119,12 +127,18 @@ class AssetLinkFieldsExtension extends Extension
         }
         $folderName = trim(preg_replace('#[^\w/-]#', '', (string) $request->postVar('folder')), '/') ?: null;
         $upload = Upload::create();
-        $upload->getValidator()->setAllowedExtensions(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg']);
-        $image = Image::create();
-        if (!$upload->loadIntoFile($tmp, $image, $folderName)) {
+        if ($request->postVar('kind') === 'file') {
+            // Any file type the site allows (File.allowed_extensions, the validator's default).
+            $class = File::get_class_for_file_extension(File::get_file_extension((string) ($tmp['name'] ?? '')));
+            $file = Injector::inst()->create($class);
+        } else {
+            $upload->getValidator()->setAllowedExtensions(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg']);
+            $file = Image::create();
+        }
+        if (!$upload->loadIntoFile($tmp, $file, $folderName)) {
             return $controller->json(['error' => implode(' ', $upload->getErrors()) ?: 'Upload failed'], 422);
         }
-        return $controller->json(['file' => self::fileInfo($image)]);
+        return $controller->json(['file' => self::fileInfo($file)]);
     }
 
     /**
