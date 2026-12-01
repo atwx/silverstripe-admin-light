@@ -168,3 +168,12 @@
   align-items: center;
   gap: 0.35rem;
 }
+.al-dt__link {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: min(28rem, 100%);
+}
+.al-dt__link .al-search-dd {
+  flex: 1;
+}

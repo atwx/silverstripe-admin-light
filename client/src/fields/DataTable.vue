@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, nextTick, ref, watch } from 'vue';
-import { adminLink, get, mapAdminLink, navigate, post, showToast, useFormState, provideFormState, FieldNodes } from 'admin-light';
+import { adminLink, boot, get, mapAdminLink, navigate, post, showToast, useFormState, provideFormState, FieldNodes } from 'admin-light';
+import SearchableDropdown from './SearchableDropdown.vue';
 
 /**
  * Data table for a GridField of a section or record form (see
@@ -249,6 +250,37 @@ function onMenuKeydown(event, row) {
   }
 }
 
+// "Link existing" (GridFieldAddExistingAutocompleter): pick a record, then link it.
+const linkChoice = ref(null);
+const linkField = computed(() => ({
+  id: `${data.value.id}__link`,
+  name: `${data.value.name}__link`,
+  title: data.value.linkExisting?.placeholder,
+  placeholder: data.value.linkExisting?.placeholder,
+  schemaType: 'SingleSelect',
+  lazyLoad: true,
+  optionUrl: `${boot.api}/grid-search?path=${encodeURIComponent(data.value.path)}`,
+}));
+
+async function linkExisting() {
+  const id = linkChoice.value?.value;
+  if (!id) {
+    return;
+  }
+  loading.value = true;
+  error.value = '';
+  try {
+    data.value = await post('/grid-action', { path: data.value.path, state: JSON.stringify(tables?.state || {}), action: 'link', id });
+    showToast(`Linked "${linkChoice.value.label}"`, 'success');
+    linkChoice.value = null;
+    tables?.changed(data.value.name);
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    loading.value = false;
+  }
+}
+
 const hasActions = computed(() => data.value.rows.some((row) => row.link || row.actions.length));
 
 /** Text of the first cell, for "Edit …" and menu labels. */
@@ -271,6 +303,11 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
         class="al-btn al-btn--primary"
         @click="navigate(data.add.link)"
       >{{ data.add.title }}</button>
+      <div v-if="data.linkExisting" class="al-dt__link">
+        <label :id="`${linkField.id}-label`" class="al-visually-hidden">{{ data.linkExisting.placeholder }}</label>
+        <SearchableDropdown v-model="linkChoice" :field="linkField" />
+        <button type="button" class="al-btn" :disabled="!linkChoice" @click="linkExisting">{{ data.linkExisting.title }}</button>
+      </div>
       <span class="al-spacer"></span>
       <button
         v-if="search"

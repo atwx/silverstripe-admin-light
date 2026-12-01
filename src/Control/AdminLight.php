@@ -137,6 +137,7 @@ class AdminLight extends Controller
         'apiForm',
         'apiGrid',
         'apiGridAction',
+        'apiGridSearch',
     ];
 
     private static array $url_handlers = [
@@ -145,6 +146,7 @@ class AdminLight extends Controller
         'api/section/$Segment!' => 'apiSection',
         'api/form' => 'apiForm',
         'api/grid-action' => 'apiGridAction',
+        'api/grid-search' => 'apiGridSearch',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -642,7 +644,12 @@ class AdminLight extends Controller
         $gridField = $resolved['gridField'];
         $data = GridFieldData::singleton();
         try {
-            if (!$data->runAction($gridField, (string) $request->postVar('action'), $request->postVars())) {
+            // "Link existing": the record ID comes from the link search.
+            if ((string) $request->postVar('action') === 'link') {
+                if (!$data->link($gridField, (int) $request->postVar('id'))) {
+                    return $this->json(['error' => 'Cannot link records here'], 400);
+                }
+            } elseif (!$data->runAction($gridField, (string) $request->postVar('action'), $request->postVars())) {
                 return $this->json(['error' => 'This action has expired, please reload'], 400);
             }
         } catch (ValidationException $e) {
@@ -652,6 +659,19 @@ class AdminLight extends Controller
         }
         $toast = rawurldecode((string) ($resolved['controller']->getResponse()->getHeader('X-Status') ?? ''));
         return $this->json(['toast' => $toast ?: null] + $data->describe($gridField, $resolved['gridPath']));
+    }
+
+    /**
+     * Records to link to a relation table: GET ?path=<grid path>&term=
+     */
+    public function apiGridSearch(HTTPRequest $request): HTTPResponse
+    {
+        $resolved = $this->resolveGridPath((string) $request->getVar('path'), $request);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        // A plain list of {value, label}, as the combobox expects it.
+        return $this->json(GridFieldData::singleton()->searchLinkable($resolved['gridField'], (string) $request->getVar('term')));
     }
 
     /**

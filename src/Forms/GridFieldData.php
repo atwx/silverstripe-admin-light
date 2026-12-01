@@ -10,6 +10,7 @@ use SilverStripe\Forms\GridField\GridField;
 use SilverStripe\Forms\GridField\GridField_ActionMenuItem;
 use SilverStripe\Forms\GridField\GridField_ActionMenuLink;
 use SilverStripe\Forms\GridField\GridField_DataManipulator;
+use SilverStripe\Forms\GridField\GridFieldAddExistingAutocompleter;
 use SilverStripe\Forms\GridField\GridFieldAddNewButton;
 use SilverStripe\Forms\GridField\GridFieldDataColumns;
 use SilverStripe\Forms\GridField\GridFieldDetailForm;
@@ -22,6 +23,7 @@ use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\RelationList;
 use SilverStripe\Model\List\SS_List;
 use SilverStripe\Model\ModelData;
+use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Forms\GridField\FormAction\StateStore;
 use Throwable;
 
@@ -139,6 +141,7 @@ class GridFieldData
             'page' => $page,
             'perPage' => $perPage,
             'add' => $detail ? $this->addButton($gridField, $path) : null,
+            'linkExisting' => $this->linkExisting($gridField),
             'search' => $this->search($gridField),
             'readOnly' => $gridField->isReadonly(),
         ];
@@ -181,6 +184,38 @@ class GridFieldData
             return false;
         }
         $gridField->handleAlterAction($stateChange['actionName'], $stateChange['args'] ?? [], $data);
+        return true;
+    }
+
+    /**
+     * Records that can be linked to the relation (GridFieldAddExistingAutocompleter's
+     * own search): list of {value: ID, label}.
+     *
+     * @return list<array{value: int, label: string}>
+     */
+    public function searchLinkable(GridField $gridField, string $term): array
+    {
+        $component = $gridField->getConfig()->getComponentByType(GridFieldAddExistingAutocompleter::class);
+        if (!$component || $gridField->isReadonly() || trim($term) === '') {
+            return [];
+        }
+        $response = $component->doSearch($gridField, new HTTPRequest('GET', '', ['gridfield_relationsearch' => $term]));
+        $results = json_decode((string) $response->getBody(), true) ?: [];
+        return array_map(fn (array $r): array => ['value' => (int) $r['id'], 'label' => (string) $r['label']], $results);
+    }
+
+    /**
+     * Adds an existing record to the relation, the way the autocompleter does
+     * (its data manipulator picks the ID up from the GridState).
+     */
+    public function link(GridField $gridField, int $id): bool
+    {
+        $component = $gridField->getConfig()->getComponentByType(GridFieldAddExistingAutocompleter::class);
+        if (!$component || $gridField->isReadonly() || !$id) {
+            return false;
+        }
+        $gridField->State->GridFieldAddRelation = $id;
+        $component->getManipulatedData($gridField, $gridField->getList());
         return true;
     }
 
@@ -245,6 +280,21 @@ class GridFieldData
             }
         }
         return $actions;
+    }
+
+    /**
+     * @return array{placeholder: string, title: string}|null
+     */
+    private function linkExisting(GridField $gridField): ?array
+    {
+        $component = $gridField->getConfig()->getComponentByType(GridFieldAddExistingAutocompleter::class);
+        if (!$component || $gridField->isReadonly()) {
+            return null;
+        }
+        return [
+            'placeholder' => (string) $component->getPlaceholderText($gridField->getModelClass()),
+            'title' => _t('SilverStripe\\Forms\\GridField\\GridField.LinkExisting', 'Link Existing'),
+        ];
     }
 
     /**
