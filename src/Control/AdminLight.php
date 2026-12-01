@@ -1295,9 +1295,14 @@ class AdminLight extends Controller
         if (!$record) {
             return $this->json(['error' => 'Page not found'], 404);
         }
+        // Only the page types the add form offers (it hides base and hidden classes).
+        $cms = $this->sectionController('pages', $request);
+        $offered = $cms instanceof CMSMain
+            ? (array) $cms->AddForm()->Fields()->dataFieldByName('RecordType')?->getSource()
+            : [];
         $childTypes = [];
         foreach ((array) $record->allowedChildren() as $class) {
-            if (singleton($class)->canCreate(null, ['Parent' => $record])) {
+            if (array_key_exists($class, $offered) && singleton($class)->canCreate(null, ['Parent' => $record])) {
                 $childTypes[] = ['value' => $class, 'name' => singleton($class)->i18n_singular_name()];
             }
         }
