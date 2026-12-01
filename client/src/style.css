@@ -389,3 +389,14 @@ textarea.al-input { resize: vertical; }
 .al-ctxmenu__item--sub::after { content: "\25B8"; color: var(--al-muted); }
 .al-ctxmenu__item:hover, .al-ctxmenu__item:focus-visible, .al-ctxmenu__item[aria-expanded="true"] { background: var(--al-surface-2); outline: none; }
 .al-ctxmenu__item:focus-visible { box-shadow: inset 0 0 0 2px var(--al-accent); }
+
+/* List view of the pages section */
+.al-page-list__body { padding: 0 24px 24px; overflow-x: auto; }
+.al-page-list__table { width: 100%; border-collapse: collapse; }
+.al-page-list__table th, .al-page-list__table td { padding: 8px 10px; border-bottom: 1px solid var(--al-border); text-align: left; vertical-align: middle; }
+.al-page-list__table th { font-weight: 600; color: var(--al-muted); white-space: nowrap; }
+.al-page-list__table td:last-child { text-align: right; white-space: nowrap; }
+.al-crumbs__button { border: 0; background: none; padding: 0; font: inherit; color: var(--al-muted); cursor: pointer; }
+.al-crumbs__button:hover { text-decoration: underline; }
+.al-view-switch { display: inline-flex; }
+.al-list-back { padding: 12px; }

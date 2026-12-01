@@ -7,9 +7,53 @@ import PreviewPane from '../components/PreviewPane.vue';
 import AddPageForm from '../components/AddPageForm.vue';
 import PageSearch from '../components/PageSearch.vue';
 import TreeMenu from '../components/TreeMenu.vue';
+import PageList from '../components/PageList.vue';
 
 // While search results are shown, they replace the tree.
 const searching = ref(false);
+
+// Tree or list view; the list shows one level (trail of parents) in the work area.
+const VIEW_KEY = 'al-pages-view';
+function storedView() {
+  try {
+    return window.sessionStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'tree';
+  } catch {
+    return 'tree';
+  }
+}
+const view = ref(storedView());
+const listTrail = ref([]);
+
+function setView(name) {
+  if (name === view.value) {
+    return;
+  }
+  if (name === 'list' && !confirmLeave()) {
+    return;
+  }
+  view.value = name;
+  try {
+    window.sessionStorage.setItem(VIEW_KEY, name);
+  } catch {
+    // Not stored: the view resets on reload.
+  }
+  if (name === 'list' && state.currentId) {
+    // The list replaces the editor; back to /admin/pages.
+    adding.value = false;
+    state.currentId = null;
+    window.history.pushState({}, '', `${boot.base}/pages`);
+  }
+}
+
+/** Back from a page to the list it was opened from. */
+function backToList() {
+  if (!confirmLeave()) {
+    return;
+  }
+  adding.value = false;
+  state.currentId = null;
+  window.history.pushState({}, '', `${boot.base}/pages`);
+}
 
 const tree = ref(null);
 const editor = ref(null);
@@ -33,7 +77,10 @@ function startAdd() {
   if (!confirmLeave()) {
     return;
   }
-  addParent.value = state.currentId;
+  // In the list view, new pages go to the level that is shown.
+  addParent.value = view.value === 'list' && !state.currentId
+    ? listTrail.value[listTrail.value.length - 1]?.id || null
+    : state.currentId;
   addPreset.value = { type: '', errors: [] };
   adding.value = true;
   state.currentId = null;
@@ -161,17 +208,27 @@ onBeforeUnmount(() => {
       <!-- Classes of the classic toolbar and button (Behat). -->
       <div class="al-tree-toolbar cms-content-toolbar">
         <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd">Add new</button>
+        <!-- "page-view-link" with data-view: the classic view switch (Behat steps click it). -->
+        <div class="al-segments al-segments--small al-view-switch" role="group" aria-label="View">
+          <button type="button" class="page-view-link" data-view="treeview" :aria-pressed="view === 'tree'" :class="{ 'is-active': view === 'tree' }" @click="setView('tree')">Tree</button>
+          <button type="button" class="page-view-link" data-view="listview" :aria-pressed="view === 'list'" :class="{ 'is-active': view === 'list' }" @click="setView('list')">List</button>
+        </div>
         <span class="al-spacer"></span>
         <PageSearch :current-id="state.currentId" @open="open" @active="(value) => (searching = value)" />
       </div>
       <div id="al-page-search-slot" class="al-page-search__slot"></div>
-      <PageTree v-show="!searching" ref="tree" @open="open" @menu="showMenu" />
+      <PageTree v-show="!searching && view === 'tree'" ref="tree" @open="open" @menu="showMenu" />
+      <div v-if="view === 'list' && !searching" class="al-list-back">
+        <button v-if="state.currentId || adding" type="button" class="al-btn al-btn--small" @click="backToList">← Back to list</button>
+        <p v-else class="al-hint">The list of pages is shown on the right.</p>
+      </div>
       <TreeMenu ref="treeMenu" @edit="open" @add="addHere" @duplicate="duplicate" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
       <div class="al-main">
         <AddPageForm v-if="adding" :key="addPreset.errors.length + addPreset.type" :parent-id="addParent" :record-type="addPreset.type" :errors="addPreset.errors" @created="created" @cancel="cancelAdd" />
         <PageEditor v-else-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
+        <PageList v-else-if="view === 'list'" :trail="listTrail" @open="open" @browse="(trail) => (listTrail = trail)" />
         <template v-else>
           <h1 class="al-visually-hidden">Pages</h1>
           <p class="al-empty">Select a page in the tree.</p>

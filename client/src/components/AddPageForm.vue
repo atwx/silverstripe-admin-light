@@ -102,11 +102,11 @@ onMounted(() => load(props.parentId));
       <fieldset class="al-group al-add-page__step">
         <legend>1. {{ info.titles.mode }}</legend>
         <label class="al-check" for="Form_AddForm_ParentModeField_top">
-          <input id="Form_AddForm_ParentModeField_top" v-model="mode" type="radio" name="ParentModeField" value="top" :disabled="!info.canCreateTopLevel">
+          <input id="Form_AddForm_ParentModeField_top" v-model="mode" type="radio" name="ParentModeField" value="top" :checked.attr="mode === 'top' ? '' : null" :disabled="!info.canCreateTopLevel">
           <span>{{ info.titles.top }}</span>
         </label>
         <label class="al-check" for="Form_AddForm_ParentModeField_child">
-          <input id="Form_AddForm_ParentModeField_child" v-model="mode" type="radio" name="ParentModeField" value="child">
+          <input id="Form_AddForm_ParentModeField_child" v-model="mode" type="radio" name="ParentModeField" value="child" :checked.attr="mode === 'child' ? '' : null">
           <span>{{ info.titles.child }}</span>
         </label>
         <div v-if="mode === 'child' && info.parentField" id="Form_AddForm_ParentID_Holder" class="al-add-page__parent">
