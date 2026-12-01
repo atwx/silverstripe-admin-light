@@ -76,6 +76,8 @@ a { color: var(--al-accent); }
 
 /* Section area */
 .al-content { min-height: 0; min-width: 0; overflow: auto; display: flex; flex-direction: column; }
+/* Keep focused/scrolled-to fields clear of the sticky action bar. */
+.al-content, .al-main { scroll-padding-bottom: 96px; }
 .al-content:focus { outline: none; }
 .al-pages { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); }
 .al-pages .al-work { min-height: 0; }
@@ -303,3 +305,10 @@ textarea.al-input { resize: vertical; }
 .al-sudo__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .al-sudo__form .al-input { max-width: 260px; }
 .al-sudo__form .al-message { flex-basis: 100%; margin: 0; }
+
+.al-permissions__group { border: 0; padding: 0; margin: 0 0 14px; }
+.al-permissions__group legend { font-weight: 600; margin-bottom: 6px; }
+.al-permissions__group .al-check { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+.al-permissions__note { color: var(--al-muted); }
+.al-header-tabs:empty { display: none; }
+.al-header-tabs .al-tabs { margin: 0; padding: 0; border-bottom: 1px solid var(--al-border); background: transparent; }

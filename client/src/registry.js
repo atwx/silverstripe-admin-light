@@ -32,6 +32,7 @@ const byClass = {
   'SilverStripe\\Forms\\DropdownField': builtin.SelectInput,
   'SilverStripe\\Forms\\CheckboxField': builtin.CheckboxInput,
   'SilverStripe\\Forms\\ConfirmedPasswordField': builtin.ConfirmedPasswordInput,
+  'SilverStripe\\Security\\PermissionCheckboxSetField': builtin.PermissionCheckboxes,
   'SilverStripe\\Forms\\LiteralField': builtin.LiteralBlock,
   'SilverStripe\\Forms\\HeaderField': builtin.HeaderBlock,
   'SilverStripe\\Forms\\LabelField': builtin.HeaderBlock,

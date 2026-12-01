@@ -7,7 +7,7 @@
  * Set "holder: false" on a component that renders its own label.
  */
 import { h, inject } from 'vue';
-import { withLocale } from '../api.js';
+import { boot, mapAdminLink, navigate, withLocale } from '../api.js';
 
 const common = {
   props: {
@@ -195,8 +195,36 @@ export const LiteralBlock = {
   name: 'LiteralBlock',
   holder: false,
   setup(props) {
-    // Literal fields carry server-rendered HTML from the field list.
-    return () => h('div', { class: 'al-literal', innerHTML: props.field.value ?? '' });
+    // Literal fields carry server-rendered HTML from the field list. Its admin
+    // links (often relative, e.g. "admin/security/roles") open in the light admin.
+    const html = () => {
+      const value = props.field.value ?? '';
+      if (!value.includes('<a')) {
+        return value;
+      }
+      const doc = new DOMParser().parseFromString(`<body>${value}</body>`, 'text/html');
+      doc.body.querySelectorAll('a[href]').forEach((anchor) => {
+        const href = anchor.getAttribute('href');
+        if (/^admin\//.test(href)) {
+          anchor.setAttribute('href', `/${href}`);
+        }
+        anchor.setAttribute('href', mapAdminLink(anchor.getAttribute('href')).href);
+      });
+      return doc.body.innerHTML;
+    };
+    const onClick = (event) => {
+      const anchor = event.target.closest('a[href]');
+      if (!anchor || anchor.target || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+        return;
+      }
+      const url = new URL(anchor.href);
+      const base = `${boot.base}/`;
+      if (url.origin === window.location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(`${base}pages`)) {
+        event.preventDefault();
+        navigate(url.pathname.slice(base.length));
+      }
+    };
+    return () => h('div', { class: 'al-literal', innerHTML: html(), onClick });
   },
 };
 
@@ -252,36 +280,122 @@ export const ConfirmedPasswordInput = {
   ...common,
   name: 'ConfirmedPasswordInput',
   holder: false,
+  // Renders without field holder, so it shows the field's errors itself.
+  inject: { form: { default: null } },
   data() {
-    return { open: !this.field.data?.showOnClick };
+    return { open: !this.field.data?.showOnClick, strength: null, timer: null };
+  },
+  beforeUnmount() {
+    clearTimeout(this.timer);
+  },
+  methods: {
+    /** Strength feedback from the field's endpoint (same messages as its validation). */
+    checkStrength(password) {
+      clearTimeout(this.timer);
+      const url = this.field.data?.strengthUrl;
+      if (!url || !password) {
+        this.strength = null;
+        return;
+      }
+      this.timer = setTimeout(async () => {
+        const response = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify({ password }),
+        });
+        this.strength = response.ok ? await response.json() : null;
+      }, 250);
+    },
   },
   render() {
     const field = this.field;
     const data = field.data || {};
     const value = this.modelValue && typeof this.modelValue === 'object' ? this.modelValue : {};
-    const update = (key, input) => this.$emit('update:modelValue', {
-      ...value,
-      [key]: input,
-      ...(data.showOnClick ? { _PasswordFieldVisible: '1' } : {}),
-    });
+    const update = (key, input) => {
+      if (key === '_Password') {
+        this.checkStrength(input);
+      }
+      this.$emit('update:modelValue', {
+        ...value,
+        [key]: input,
+        ...(data.showOnClick ? { _PasswordFieldVisible: '1' } : {}),
+      });
+    };
     if (!this.open) {
+      // A link like the classic field (its Behat steps "follow" it).
       return h('div', { class: 'al-field al-field--wide' }, [
-        h('button', { type: 'button', class: 'al-btn', onClick: () => { this.open = true; } }, data.showOnClickTitle || 'Change Password'),
+        h('a', { href: '#', role: 'button', class: 'al-btn al-btn--inline', onClick: (event) => { event.preventDefault(); this.open = true; } }, data.showOnClickTitle || 'Change Password'),
       ]);
     }
-    return h('div', { class: 'al-password-fields' }, (data.inputs || []).map((input) => h('div', { class: 'al-field' }, [
+    const strength = this.strength;
+    const tooLow = strength && data.minStrength !== undefined && strength.strength < data.minStrength;
+    const error = this.form?.errors?.[field.name] || field.message;
+    return h('div', { class: ['al-password-fields', { 'has-error': error }] }, [
+      error ? h('p', { class: 'al-message al-message--error', role: 'alert' }, error.value ?? error) : null,
+      ...(data.inputs || []).map((input) => h('div', { class: 'al-field' }, [
       h('label', { class: 'al-label', for: input.id }, input.title),
-      h('div', { class: 'al-control' }, [h('input', {
-        id: input.id,
-        name: `${field.name}[${input.key}]`,
-        type: 'password',
-        class: 'al-input',
-        autocomplete: input.key === '_CurrentPassword' ? 'current-password' : 'new-password',
-        value: value[input.key] || '',
-        'aria-invalid': this.invalid ? 'true' : null,
-        disabled: field.disabled || field.readOnly,
-        onInput: (event) => update(input.key, event.target.value),
-      })]),
-    ])));
+      h('div', { class: 'al-control' }, [
+        h('input', {
+          id: input.id,
+          name: `${field.name}[${input.key}]`,
+          type: 'password',
+          class: 'al-input',
+          autocomplete: input.key === '_CurrentPassword' ? 'current-password' : 'new-password',
+          value: value[input.key] || '',
+          'aria-invalid': this.invalid ? 'true' : null,
+          'aria-describedby': input.key === '_Password' && data.strengthUrl ? `${input.id}__strength` : null,
+          disabled: field.disabled || field.readOnly,
+          onInput: (event) => update(input.key, event.target.value),
+        }),
+        input.key === '_Password' && data.strengthUrl
+          ? h('p', { id: `${input.id}__strength`, class: ['al-hint', tooLow ? 'al-message al-message--error' : ''], role: 'status' }, strength
+            ? [strength.message, tooLow ? h('span', { class: 'al-strength__low' }, ` ${strength.tooLow}`) : null]
+            : '')
+          : null,
+      ]),
+    ])),
+    ]);
+  },
+};
+
+/**
+ * PermissionCheckboxSetField: permission codes grouped by category. Inherited
+ * codes (from roles or parent groups) are checked and disabled, with a note.
+ * Value: {CODE: CODE} for the directly assigned codes (posted as Permissions[CODE]).
+ */
+export const PermissionCheckboxes = {
+  ...common,
+  name: 'PermissionCheckboxes',
+  setup(props, { emit }) {
+    return () => {
+      const value = props.modelValue && typeof props.modelValue === 'object' ? props.modelValue : {};
+      const toggle = (code, on) => {
+        const next = { ...value };
+        if (on) {
+          next[code] = code;
+        } else {
+          delete next[code];
+        }
+        emit('update:modelValue', next);
+      };
+      return h('div', { class: 'al-permissions', id: props.field.id }, (props.field.data?.categories || []).map((category) => h('fieldset', { class: 'al-permissions__group' }, [
+        h('legend', category.title),
+        ...category.items.map((item) => h('div', { class: 'al-check' }, [
+          h('input', {
+            id: item.id,
+            type: 'checkbox',
+            name: `${props.field.name}[${item.code}]`,
+            value: item.code,
+            checked: item.disabled ? item.checked : !!value[item.code],
+            disabled: item.disabled || props.field.readOnly || props.field.disabled,
+            'aria-describedby': item.help ? `${item.id}__help` : null,
+            onChange: (event) => toggle(item.code, event.target.checked),
+          }),
+          h('label', { for: item.id }, [item.title, item.note ? h('small', { class: 'al-permissions__note' }, ` (${item.note})`) : null]),
+          item.help ? h('span', { id: `${item.id}__help`, class: 'al-visually-hidden' }, item.help) : null,
+        ])),
+      ])));
+    };
   },
 };

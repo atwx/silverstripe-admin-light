@@ -86,6 +86,11 @@ class AdminLight extends Controller
         'archive' => 'classic',
     ];
 
+    /**
+     * Permission for the pages section and its API. The shell itself is open to
+     * everyone who may see at least one admin section (like the classic admin);
+     * each section checks its own controller's canView().
+     */
     private static string $required_permission = 'CMS_ACCESS_CMSMain';
 
     /**
@@ -182,7 +187,7 @@ class AdminLight extends Controller
     protected function init(): void
     {
         parent::init();
-        if (!Permission::check(static::config()->get('required_permission'))) {
+        if (!Security::getCurrentUser() || !CMSMenu::get_viewable_menu_items()) {
             Security::permissionFailure($this);
             return;
         }
@@ -223,8 +228,18 @@ class AdminLight extends Controller
                 return $this->redirect($first['link']);
             }
         }
+        // All sections the light admin renders, also those without a menu item (my profile).
+        $sections = [];
+        foreach (array_keys(AdminRootController::rules()) as $pattern) {
+            $segment = (string) strtok($pattern, '/');
+            if ($segment !== '' && ($kind = $this->sectionKind($segment))) {
+                $sections[$segment] = $kind;
+            }
+        }
         $boot = [
             'menu' => $menu,
+            'sections' => $sections,
+            'profile' => isset($sections['myprofile']) ? $this->Link('myprofile') : null,
             'takeover' => (bool) static::config()->get('take_over_admin'),
             'logout' => SecurityToken::inst()->addToUrl(Controller::join_links(Director::baseURL(), Security::logout_url())),
             'base' => $this->Link(),
@@ -252,6 +267,9 @@ class AdminLight extends Controller
      */
     public function apiTree(HTTPRequest $request): HTTPResponse
     {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
         $builder = $this->nodeBuilder($request);
         if ($ids = (string) $request->getVar('IDs')) {
             $nodes = $builder->nodes(array_values(array_filter(array_map('intval', explode(',', $ids)))));
@@ -270,6 +288,9 @@ class AdminLight extends Controller
      */
     public function apiRecord(HTTPRequest $request): HTTPResponse
     {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
         $record = SiteTree::get()->byID((int) $request->param('ID'));
         if (!$record || !$record->canView()) {
             return $this->json(['error' => 'Page not found'], 404);
@@ -398,9 +419,10 @@ class AdminLight extends Controller
         $request->addHeader('X-Pjax', 'CurrentForm');
         if ($controller instanceof ModelAdmin) {
             $request->setRouteParams(['ModelClass' => $tab]);
-            // init() picks the model tab (and checks access); it is protected.
-            (fn () => $this->doInit())->call($controller);
         }
+        // init() sets the controller up (ModelAdmin: model tab, CMSProfileController:
+        // current member) and checks access; it is protected.
+        (fn () => $this->doInit())->call($controller);
         return $controller;
     }
 

@@ -10,7 +10,9 @@ const section = ref(null);
 const route = ref('');
 const current = ref(fromLocation());
 
-const menuItem = computed(() => boot.menu?.find((item) => item.segment === current.value && item.kind !== 'external') || null);
+const menuItem = computed(() => boot.menu?.find((item) => item.segment === current.value && item.kind !== 'external')
+  // Sections without a menu item (my profile)
+  || (boot.sections?.[current.value] ? { segment: current.value, kind: boot.sections[current.value], link: `${boot.base}/${current.value}` } : null));
 
 /** Section segment from the URL: /admin/settings → "settings". */
 function fromLocation() {
@@ -129,7 +131,8 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
-      <span v-if="boot.member" class="al-member">{{ boot.member }}</span>
+      <a v-if="boot.member && boot.profile" class="al-link al-member" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
+      <span v-else-if="boot.member" class="al-member">{{ boot.member }}</span>
       <a v-if="boot.logout" class="al-link" :href="boot.logout">Log out</a>
     </header>
     <nav class="al-nav" aria-label="Main menu">

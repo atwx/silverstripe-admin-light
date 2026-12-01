@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, provide, ref, watch } from 'vue';
-import { get, post, state } from '../api.js';
+import { get, post, showToast, state } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
 
@@ -15,10 +15,12 @@ const payload = ref(null);
 const loading = ref(false);
 const busy = ref('');
 const error = ref('');
-const notice = ref('');
 const loadKey = ref(0);
 const form = useFormState();
 provideFormState(form);
+// The form's main tab bar goes to the header (as in the classic admin).
+const headerTabsId = `al-header-tabs-${Math.random().toString(36).slice(2, 8)}`;
+provide('headerTabs', `#${headerTabsId}`);
 
 const dirty = computed(() => form.dirty.value);
 defineExpose({ dirty });
@@ -32,7 +34,6 @@ function apply(data) {
 async function load() {
   loading.value = true;
   error.value = '';
-  notice.value = '';
   try {
     apply(await get(`/section/${props.segment}`));
     loadKey.value++;
@@ -49,13 +50,13 @@ async function submit(action) {
     return;
   }
   busy.value = action;
-  notice.value = '';
   error.value = '';
   try {
     const data = await post(`/section/${props.segment}`, form.payload({ _action: action }));
     apply(data);
     if (!data.errors) {
-      notice.value = data.message || '';
+      // Toasts are a live region, so screen readers announce them too.
+      showToast(data.message || 'Saved', 'success');
     }
   } catch (e) {
     error.value = e.message;
@@ -79,6 +80,8 @@ onMounted(load);
       <div class="al-editor__title">
         <h1>{{ payload.section.title }}</h1>
       </div>
+      <!-- "cms-content-header-tabs": class of the classic header tabs (Behat). -->
+      <div :id="headerTabsId" class="al-header-tabs cms-content-header-tabs"></div>
     </header>
 
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
@@ -99,8 +102,6 @@ onMounted(load);
         @click="submit(action.name)"
       >{{ action.title }}</button>
       <span v-if="dirty" class="al-dirty">Unsaved changes</span>
-      <!-- Always rendered, so screen readers announce the message when it appears. -->
-      <span class="al-notice" role="status">{{ dirty ? '' : notice }}</span>
     </footer>
   </section>
 </template>

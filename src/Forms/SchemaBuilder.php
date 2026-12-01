@@ -6,9 +6,14 @@ namespace Atwx\AdminLight\Forms;
 
 use Atwx\SiteTreeLight\Index\SiteTreeIndex;
 use SilverStripe\CMS\Model\SiteTree;
+use SilverStripe\Control\Controller;
+use SilverStripe\Control\Director;
 use SilverStripe\Forms\CompositeField;
 use SilverStripe\Forms\ConfirmedPasswordField;
 use SilverStripe\Forms\PasswordField;
+use SilverStripe\Security\PermissionCheckboxSetField;
+use DOMDocument;
+use DOMXPath;
 use SilverStripe\Forms\FieldGroup;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\FormField;
@@ -193,6 +198,27 @@ class SchemaBuilder
                 'showOnClick' => (bool) (fn () => $this->showOnClick)->call($field),
                 'showOnClickTitle' => $field->getShowOnClickTitle() ?: _t(ConfirmedPasswordField::class . '.SHOWONCLICKTITLE', 'Change Password'),
             ];
+            // Live strength feedback through the field's own "strength" endpoint.
+            $minStrength = (int) (fn () => $this->getMinPasswordStrengthForEvaluation())->call($field);
+            if ($minStrength !== -1 && $field->getForm()) {
+                $node['data']['minStrength'] = $minStrength;
+                $node['data']['strengthUrl'] = Controller::join_links(Director::baseURL(), $field->Link('strength'));
+            }
+        }
+        // Permission checkboxes: categories, inherited (disabled) codes and help
+        // come from the field's own HTML, so all its rules stay in one place.
+        if ($field instanceof PermissionCheckboxSetField) {
+            $node['hasData'] = true;
+            $node['data'] = ['categories' => $this->permissionCategories((string) $field->Field())];
+            $value = [];
+            foreach ($node['data']['categories'] as $category) {
+                foreach ($category['items'] as $item) {
+                    if ($item['checked'] && !$item['disabled']) {
+                        $value[$item['code']] = $item['code'];
+                    }
+                }
+            }
+            $node['value'] = $value ?: null;
         }
         // ListboxField uses the combobox of the searchable dropdowns: same value
         // format ({value, label} items) and inline options.
@@ -207,6 +233,41 @@ class SchemaBuilder
         // Extensions add data for their field types (see Elemental support).
         $this->extend('updateFieldSchema', $node, $field);
         return $node;
+    }
+
+    /**
+     * @return list<array{title: string, items: list<array<string, mixed>>}>
+     */
+    private function permissionCategories(string $html): array
+    {
+        $doc = new DOMDocument();
+        @$doc->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>');
+        $xpath = new DOMXPath($doc);
+        $categories = [];
+        foreach ($xpath->query('//ul/li') as $li) {
+            $heading = $xpath->query('./h5', $li)->item(0);
+            if ($heading) {
+                $categories[] = ['title' => trim($heading->textContent), 'items' => []];
+                continue;
+            }
+            $input = $xpath->query('./input[@type="checkbox"]', $li)->item(0);
+            $label = $xpath->query('./label', $li)->item(0);
+            if (!$input || !$label || !$categories) {
+                continue;
+            }
+            $note = $xpath->query('./small', $label)->item(0);
+            $noteText = $note ? trim($note->textContent) : '';
+            $categories[array_key_last($categories)]['items'][] = [
+                'code' => $input->getAttribute('value'),
+                'id' => $input->getAttribute('id'),
+                'title' => trim(substr(trim($label->textContent), 0, strlen(trim($label->textContent)) - strlen($noteText))),
+                'note' => trim($noteText, ' ()'),
+                'help' => $label->getAttribute('title'),
+                'checked' => $input->hasAttribute('checked'),
+                'disabled' => $input->hasAttribute('disabled'),
+            ];
+        }
+        return array_values(array_filter($categories, fn (array $c): bool => (bool) $c['items']));
     }
 
     /**

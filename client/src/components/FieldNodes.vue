@@ -3,7 +3,14 @@ import { inject, reactive } from 'vue';
 import FieldHolder from './FieldHolder.vue';
 
 defineOptions({ name: 'FieldNodes' });
-defineProps({ nodes: { type: Array, required: true } });
+defineProps({
+  nodes: { type: Array, required: true },
+  // 0 for the form's own field list: its tab bar may go to the section header.
+  depth: { type: Number, default: 0 },
+});
+
+// Selector of the header slot for the main tab bar (sections provide it).
+const headerTabs = inject('headerTabs', null);
 
 // Active tab per tab set, shared by the whole form.
 const activeTabs = inject('activeTabs', reactive({}));
@@ -17,6 +24,7 @@ function activeTab(set) {
 <template>
   <template v-for="node in nodes" :key="node.kind + ':' + (node.name || node.id)">
     <div v-if="node.kind === 'tabset'" class="al-tabset">
+      <Teleport defer :to="headerTabs || 'body'" :disabled="!headerTabs || depth > 0">
       <div v-if="node.tabs.length > 1" class="al-tabs" role="tablist">
         <button
           v-for="tab in node.tabs"
@@ -31,6 +39,7 @@ function activeTab(set) {
           @click="activeTabs[node.name] = tab.name"
         >{{ tab.title }}</button>
       </div>
+      </Teleport>
       <!-- v-show keeps editors and their state alive while switching tabs.
            A field inside dispatches "al-reveal" to bring its tab to the front. -->
       <div
@@ -43,14 +52,14 @@ function activeTab(set) {
         :aria-labelledby="tab.id && node.tabs.length > 1 ? `${tab.id}__tab` : null"
         @al-reveal="activeTabs[node.name] = tab.name"
       >
-        <FieldNodes :nodes="tab.children" />
+        <FieldNodes :nodes="tab.children" :depth="depth + 1" />
       </div>
     </div>
     <fieldset v-else-if="node.kind === 'group'" class="al-group" :class="{ 'al-group--horizontal': node.horizontal }">
       <legend v-if="node.title">{{ node.title }}</legend>
-      <div class="al-group__fields"><FieldNodes :nodes="node.children" /></div>
+      <div class="al-group__fields"><FieldNodes :nodes="node.children" :depth="depth + 1" /></div>
     </fieldset>
-    <FieldNodes v-else-if="node.kind === 'tab'" :nodes="node.children" />
+    <FieldNodes v-else-if="node.kind === 'tab'" :nodes="node.children" :depth="depth + 1" />
     <FieldHolder v-else :field="node" />
   </template>
 </template>

@@ -149,7 +149,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
-  <div ref="root" class="al-search-dd" :class="{ 'is-invalid': invalid }" @focusout="onFocusOut">
+  <div ref="root" class="al-search-dd" :class="{ 'is-invalid': invalid }" :data-field-name="field.name" @focusout="onFocusOut">
     <ul v-if="selected.length && multiple" class="al-search-dd__chips" :aria-label="`Selected: ${field.title || field.name}`">
       <li v-for="item in selected" :key="item.value" class="al-search-dd__chip">
         <span>{{ item.label }}</span>

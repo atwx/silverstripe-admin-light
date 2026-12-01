@@ -29,6 +29,9 @@ const gridState = reactive({});
 let carryMessage = null;
 const form = useFormState();
 provideFormState(form);
+// The form's main tab bar goes to the header (as in the classic admin).
+const headerTabsId = `al-header-tabs-${Math.random().toString(36).slice(2, 8)}`;
+provide('headerTabs', `#${headerTabsId}`);
 
 const dirty = computed(() => payload.value?.kind === 'item' && form.dirty.value);
 defineExpose({ dirty });
@@ -158,6 +161,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
           <a v-if="payload.nav.add" :href="adminLink(payload.nav.add)" class="al-btn al-btn--small" aria-label="Add new record" title="Add new record" @click="go(payload.nav.add, $event)">+</a>
         </nav>
       </div>
+      <div :id="headerTabsId" class="al-header-tabs cms-content-header-tabs"></div>
       <nav v-if="!isItem && tabs.length" class="al-model-tabs" aria-label="Models">
         <a
           v-for="tab in tabs"

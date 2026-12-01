@@ -7,24 +7,34 @@ to the classic admin unchanged. Not feature complete yet.
 ## Sections and the classic admin
 
 `_config/takeover.yml` maps `/admin` to `AdminLight` (`take_over_admin: true`). The menu is
-the classic one (`CMSMenu`, with permissions); `light_sections` says which sections are
-rendered here:
+the classic one (`CMSMenu`, with permissions). The kind of a section comes from its
+controller class; `light_sections` can override it (`classic` keeps a section in the classic
+admin):
 
 ```yaml
 Atwx\AdminLight\Control\AdminLight:
   light_sections:
     pages: pages        # page tree and editor
-    settings: form      # the LeftAndMain's getEditForm() for one record
-    myprofile: form
+    archive: classic    # ArchiveAdmin is a ModelAdmin with its own list forms
 ```
 
 - **pages**: `/admin/pages`, `/admin/pages/edit/show/{ID}` (same URLs as the classic admin).
 - **form**: any `SingleRecordAdmin` (site settings, my profile). The section's own
   controller builds the form; its actions (`save` …) run on that controller like a classic
   form submission, with the values of the fields the light admin renders.
-- Everything else (security, reports, model admins, campaigns …) links to the classic admin,
-  which keeps working at the same URLs. So do form submissions, schema, GridField and
-  field requests of the classic UI (e.g. a searchable dropdown's `…/field/X/search`).
+- **model**: any `ModelAdmin` (security, model admins). Lists and record forms use the
+  classic URLs (`/admin/security/groups/EditForm/field/groups/item/3`, also nested). The
+  server walks such a path through the real controller, `getEditForm()`, the GridField and
+  its `GridFieldDetailForm` item request (`api/form`); record actions (`doSave`,
+  `doDelete`, versioned actions) run on the item request. GridFields become data tables
+  (`api/grid`, `api/grid-action`) driven by their own components: data columns, filter
+  header, sortable header, paginator, detail form and action menu items.
+- Everything else (reports, campaigns, files …) links to the classic admin, which keeps
+  working at the same URLs. So do form submissions, schema, GridField and field requests
+  of the classic UI (e.g. a searchable dropdown's `…/field/X/search`, sudo mode).
+
+The light admin is open to every member who may see at least one admin section; each
+section checks its controller's `canView()`, the pages API `required_permission`.
 
 To keep the classic admin at `/admin`, set `take_over_admin: false` and the Director rule
 `admin` back to `SilverStripe\Admin\AdminRootController`; the light admin is then at `/light`.
@@ -98,6 +108,10 @@ index) for `TreeDropdownField`, with a plain select for non-page sources (groups
 | `LinkField` | `link-field.js` | page / URL / e-mail / phone in a modal; saved right away like the React field |
 | `SearchableDropdownField`, `SearchableMultiDropdownField`, `ListboxField` | `searchable-dropdown.js` | ARIA combobox; lazy loaded fields search through the field's own `search` endpoint, ListboxField options come inline
 | `ElementalAreaField` | `elemental-area.js` | block editor |
+| `GridField` in section/record forms | `data-table.js` | data table: filter panel (all filters visible), sortable columns, paging, row action menu, add |
+| `ConfirmedPasswordField` | built in | password + confirmation (+ current password), "Change Password" toggle, live strength feedback |
+| `PermissionCheckboxSetField` | built in | grouped permission checkboxes; inherited codes disabled with their origin |
+| `SudoModePasswordField` | built in | sudo mode prompt; reloads the form after verification |
 
 Server side these are `SchemaBuilder` extensions (`customFieldSchema`, `updateFieldSchema`)
 plus small endpoints on `AdminLight`; `afterSubmitForm` saves relation values.
@@ -165,8 +179,9 @@ Atwx\AdminLight\Control\AdminLight:
 
 ## Not covered yet
 
-GridField row actions and paging (tables show the first 100 rows), multi-file uploads, MultiLinkField,
-SearchableDropdownField, images/embeds/tables in the HTML editor, history, campaigns,
+In record forms: linking existing records to a relation (GridFieldAddExistingAutocompleter),
+drag-and-drop sorting, bulk/import/export/print buttons. Multi-file uploads, MultiLinkField,
+images/embeds/tables in the HTML editor, history, campaigns,
 adding / duplicating / archiving pages, drag & drop in the tree, batch actions,
 search. These fields show a placeholder and keep their values.
 
