@@ -4,6 +4,7 @@ import { boot, pageLink, state } from '../api.js';
 import PageTree from '../components/PageTree.vue';
 import PageEditor from '../components/PageEditor.vue';
 import PreviewPane from '../components/PreviewPane.vue';
+import AddPageForm from '../components/AddPageForm.vue';
 
 const tree = ref(null);
 const editor = ref(null);
@@ -14,6 +15,33 @@ defineExpose({ dirty });
 function fromLocation() {
   const match = window.location.pathname.match(/\/pages\/edit\/(?:show\/)?(\d+)/);
   return match ? Number(match[1]) : null;
+}
+
+// "Add new" form in the work area (URL /admin/pages/add, like the classic admin).
+const adding = ref(/\/pages\/add$/.test(window.location.pathname));
+const addParent = ref(null);
+
+function startAdd() {
+  if (!confirmLeave()) {
+    return;
+  }
+  addParent.value = state.currentId;
+  adding.value = true;
+  state.currentId = null;
+  window.history.pushState({ add: true }, '', `${boot.base}/pages/add`);
+}
+
+function cancelAdd() {
+  adding.value = false;
+  window.history.back();
+}
+
+async function created(id) {
+  adding.value = false;
+  state.currentId = id;
+  window.history.replaceState({ id }, '', pageLink(id));
+  await tree.value?.reloadTo(id);
+  tree.value?.select(id);
 }
 
 function confirmLeave() {
@@ -28,12 +56,14 @@ function open(id) {
     tree.value?.select(state.currentId);
     return;
   }
+  adding.value = false;
   state.currentId = id;
   window.history.pushState({ id }, '', pageLink(id));
   tree.value?.select(id);
 }
 
 function onPopState() {
+  adding.value = /\/pages\/add$/.test(window.location.pathname);
   state.currentId = fromLocation();
   tree.value?.select(state.currentId);
 }
@@ -74,11 +104,16 @@ onBeforeUnmount(() => {
 <template>
   <div class="al-pages">
     <aside class="al-sidebar" aria-label="Page tree">
+      <!-- Classes of the classic toolbar and button (Behat). -->
+      <div class="al-tree-toolbar cms-content-toolbar">
+        <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd">Add new</button>
+      </div>
       <PageTree ref="tree" @open="open" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
       <div class="al-main">
-        <PageEditor v-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
+        <AddPageForm v-if="adding" :parent-id="addParent" @created="created" @cancel="cancelAdd" />
+        <PageEditor v-else-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
         <template v-else>
           <h1 class="al-visually-hidden">Pages</h1>
           <p class="al-empty">Select a page in the tree.</p>

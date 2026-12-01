@@ -23,6 +23,7 @@ use SilverStripe\Forms\ListboxField;
 use Atwx\SiteTreeLight\Admin\IndexNodeBuilder;
 use Atwx\SiteTreeLight\Index\SiteTreeIndex;
 use SilverStripe\CMS\Controllers\CMSMain;
+use SilverStripe\CMS\Forms\CMSMainAddForm;
 use SilverStripe\CMS\Model\SiteTree;
 use SilverStripe\Control\Controller;
 use SilverStripe\Control\Director;
@@ -142,6 +143,7 @@ class AdminLight extends Controller
         'apiGridAction',
         'apiGridSearch',
         'apiImport',
+        'apiAddPage',
     ];
 
     private static array $url_handlers = [
@@ -152,6 +154,7 @@ class AdminLight extends Controller
         'api/grid-action' => 'apiGridAction',
         'api/grid-search' => 'apiGridSearch',
         'api/import' => 'apiImport',
+        'api/add-page' => 'apiAddPage',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -183,7 +186,7 @@ class AdminLight extends Controller
         }
         $parts = explode('/', $path);
         return match ($this->sectionKind($parts[0])) {
-            'pages' => count($parts) === 1 || (bool) preg_match('#^pages/edit/show/\d+$#', $path),
+            'pages' => count($parts) === 1 || (bool) preg_match('#^pages/(edit/show/\d+|add)$#', $path),
             'form' => count($parts) === 1,
             // List and record forms: <segment>[/<tab>][/EditForm/field/<grid>/item/<id>[/ItemEditForm/field/…]][/edit]
             'model' => (bool) preg_match('#^[\w-]+(/(?!EditForm/)[\w-]+)?((/(EditForm|ItemEditForm)/field/[\w-]+/item/(\d+|new))+(/edit)?)?$#', $path),
@@ -688,6 +691,88 @@ class AdminLight extends Controller
         }
         $toast = rawurldecode((string) ($resolved['controller']->getResponse()->getHeader('X-Status') ?? ''));
         return $this->json(['toast' => $toast ?: null] + $data->describe($gridField, $resolved['gridPath']));
+    }
+
+    /**
+     * "Add new" page, through CMSMain's own AddForm and doAdd().
+     * GET ?ParentID=: where pages may be created, the page types (with the
+     * ones the parent does not allow) and the parent picker's schema.
+     * POST ParentModeField (top|child), ParentID, RecordType: creates the page.
+     */
+    public function apiAddPage(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        /** @var CMSMain $cms */
+        $cms = $this->sectionController('pages', $request);
+        if (!$cms instanceof CMSMain) {
+            return $this->json(['error' => 'No pages section'], 404);
+        }
+        $form = $cms->AddForm();
+        $parentID = (int) $request->requestVar('ParentID');
+        $parent = $parentID ? SiteTree::get()->byID($parentID) : null;
+
+        if ($request->isPOST()) {
+            if (!SecurityToken::inst()->checkRequest($request)) {
+                return $this->json(['error' => 'Session expired, please reload'], 400);
+            }
+            $data = [
+                'RecordType' => (string) $request->postVar('RecordType'),
+                'ParentID' => $request->postVar('ParentModeField') === 'child' && $parent ? $parent->ID : 0,
+            ];
+            if (!array_key_exists($data['RecordType'], $form->Fields()->dataFieldByName('RecordType')->getSource())) {
+                return $this->json(['error' => 'Unknown page type'], 400);
+            }
+            if (!$data['ParentID'] && !$cms->canCreateTopLevel()) {
+                return $this->json(['error' => 'You cannot create pages at the top level'], 403);
+            }
+            $form->loadDataFrom($data);
+            $response = $form->doAdd($data, $form);
+            if (!preg_match('#/show/(\d+)#', (string) $response->getHeader('Location'), $m)) {
+                return $this->json(['error' => $response->getStatusDescription() ?: 'Could not create the page'], $response->getStatusCode() >= 400 ? $response->getStatusCode() : 400);
+            }
+            return $this->json([
+                'id' => (int) $m[1],
+                'toast' => rawurldecode((string) ($cms->getResponse()->getHeader('X-Status') ?? '')) ?: null,
+            ]);
+        }
+
+        // Page types the chosen parent (or the top level) does not allow.
+        $disallowed = [];
+        if ($parent) {
+            // Same check as CMSMain::childfilter(); getAllowedSubClasses() is protected.
+            foreach ((fn () => $this->getAllowedSubClasses())->call($cms) as $class) {
+                if (!singleton($class)->canCreate(null, ['Parent' => $parent])) {
+                    $disallowed[] = $class;
+                }
+            }
+        } else {
+            $disallowed = json_decode($cms->TreeHints(), true)['Root']['disallowedChildren'] ?? [];
+        }
+        $recordType = $form->Fields()->dataFieldByName('RecordType');
+        $types = [];
+        foreach ($recordType->getSource() as $class => $title) {
+            $types[] = ['value' => $class, 'title' => (string) $title, 'disabled' => in_array($class, $disallowed, true)];
+        }
+        $parentField = $form->Fields()->dataFieldByName('ParentID');
+        if ($parent) {
+            $parentField->setValue($parent->ID);
+        }
+        return $this->json([
+            'canCreateTopLevel' => $cms->canCreateTopLevel(),
+            'parentMode' => $parent || !$cms->canCreateTopLevel() ? 'child' : 'top',
+            'titles' => [
+                'mode' => _t(CMSMainAddForm::class . '.ChooseParentMode', 'Choose where to create this record'),
+                'top' => _t(CMSMainAddForm::class . '.ParentMode_top', 'Top level'),
+                'child' => _t(CMSMainAddForm::class . '.ParentMode_child', 'Under another {type}', ['type' => 'page']),
+                'types' => _t(CMSMainAddForm::class . '.ChooseRecordType', 'Choose {model} type', ['model' => 'page']),
+                'restricted' => _t(CMSMainAddForm::class . '.AddRecordRestriction', 'Note: Some {model} types are not allowed for this selection', ['model' => 'page']),
+            ],
+            'parentField' => SchemaBuilder::create()->build(new FieldList($parentField))[0] ?? null,
+            'types' => $types,
+            'selected' => (string) $recordType->Value(),
+        ]);
     }
 
     /**
