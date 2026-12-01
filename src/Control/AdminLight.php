@@ -351,9 +351,8 @@ class AdminLight extends Controller
         if ($response->getStatusCode() >= 400) {
             return $this->json(['error' => $response->getStatusDescription() ?: 'The page could not be moved'], $response->getStatusCode());
         }
-        return $this->json([
-            'toast' => rawurldecode((string) ($cms->getResponse()->getHeader('X-Status') ?? '')) ?: null,
-        ]);
+        $status = $response->getHeader('X-Status') ?: $cms->getResponse()->getHeader('X-Status');
+        return $this->json(['toast' => rawurldecode((string) $status) ?: null]);
     }
 
     /**
