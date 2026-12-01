@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Control;
 
+use SilverStripe\Security\Member;
 use SilverStripe\Model\List\ArrayList;
 use SilverStripe\Admin\CMSBatchAction;
 use SilverStripe\Core\Environment;
@@ -157,6 +158,7 @@ class AdminLight extends Controller
         'apiDuplicatePage',
         'apiMovePage',
         'apiBatchAction',
+        'apiHistory',
     ];
 
     private static array $url_handlers = [
@@ -173,6 +175,7 @@ class AdminLight extends Controller
         'api/duplicate-page/$ID!' => 'apiDuplicatePage',
         'api/move-page' => 'apiMovePage',
         'api/batch-action' => 'apiBatchAction',
+        'api/history/$ID!' => 'apiHistory',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -1307,6 +1310,69 @@ class AdminLight extends Controller
     /**
      * A page by ID: the draft, or for archived pages their latest version.
      */
+    /**
+     * History of a page (the classic History tab).
+     * GET: the versions; with ?Version=N that version's fields (readonly).
+     * POST Version=N: roll the draft back to that version (CMSMain::doRollback()).
+     */
+    public function apiHistory(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        $id = (int) $request->param('ID');
+        $record = $this->findPage($id);
+        if (!$record || !$record->canView()) {
+            return $this->json(['error' => 'Page not found'], 404);
+        }
+        $version = (int) $request->requestVar('Version');
+
+        if ($request->isPOST()) {
+            if (!SecurityToken::inst()->checkRequest($request)) {
+                return $this->json(['error' => 'Session expired, please reload'], 400);
+            }
+            $latest = Versioned::get_latest_version(SiteTree::class, $id);
+            if (!$latest || !$latest->canEdit()) {
+                return $this->json(['error' => 'No permission to edit this page'], 403);
+            }
+            if (!$version || !Versioned::get_version(SiteTree::class, $id, $version)) {
+                return $this->json(['error' => 'Unknown version'], 400);
+            }
+            $latest->rollbackRecursive($version);
+            return $this->json([
+                'toast' => _t(LeftAndMain::class . '.ROLLEDBACK_VERSION', 'Rolled back to version #{version}.', ['version' => $version]),
+            ]);
+        }
+
+        if ($version) {
+            $old = Versioned::get_version(SiteTree::class, $id, $version);
+            if (!$old || !$old->canView()) {
+                return $this->json(['error' => 'Unknown version'], 404);
+            }
+            $form = $this->dataForm($old, $old->getCMSFields(), 'HistoryForm');
+            $form->makeReadonly();
+            return $this->json([
+                'version' => $version,
+                'fields' => $this->schema($form),
+                'canRevert' => (bool) $record->canEdit(),
+            ]);
+        }
+
+        $versions = [];
+        foreach (Versioned::get_all_versions(SiteTree::class, $id)->sort('Version', 'DESC')->limit(100) as $item) {
+            $author = $item->AuthorID ? Member::get()->byID($item->AuthorID) : null;
+            $versions[] = [
+                'version' => (int) $item->Version,
+                'title' => (string) $item->Title,
+                'published' => (bool) $item->WasPublished,
+                'draft' => !$item->WasPublished,
+                'date' => (string) $item->dbObject('LastEdited')->Nice(),
+                'author' => $author ? $author->getName() : null,
+            ];
+        }
+        return $this->json(['versions' => $versions]);
+    }
+
     /**
      * Batch actions of the pages section (CMSBatchActionHandler).
      * GET lists the actions; POST runs one (action, ids[]) on the pages it applies to.

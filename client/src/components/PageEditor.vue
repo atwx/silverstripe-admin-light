@@ -4,6 +4,7 @@ import { boot, draftChanged, get, post, pageLink, showToast, state, withLocale }
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
+import PageHistory from './PageHistory.vue';
 
 const props = defineProps({ id: { type: Number, required: true } });
 const emit = defineEmits(['saved', 'navigate']);
@@ -143,12 +144,22 @@ function switchForm(name) {
     return;
   }
   which.value = name;
+  // The history loads its own data.
+  if (name !== 'history') {
+    load();
+  }
+}
+
+/** After a rollback: back to the (rolled back) content. */
+function onReverted() {
+  which.value = 'content';
   load();
 }
 
 const FORM_TABS = [
   { name: 'content', title: 'Content' },
   { name: 'settings', title: 'Settings' },
+  { name: 'history', title: 'History' },
 ];
 
 /** Keyboard model of the Content/Settings tabs (automatic activation). */
@@ -176,7 +187,7 @@ async function onFormTabKeydown(event) {
 function onKey(event) {
   if ((event.ctrlKey || event.metaKey) && event.key === 's') {
     event.preventDefault();
-    if (record.value?.canEdit) {
+    if (record.value?.canEdit && which.value !== 'history') {
       submit('save');
     }
   }
@@ -235,12 +246,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <!-- ID of the classic form error message (Behat). -->
     <p v-if="error" :id="'Form_EditForm_error'" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-    <form v-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
+ <PageHistory v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
+    <form v-else-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
       <FieldNodes :key="loadKey" :nodes="form.fields.value" />
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>
 
-    <footer v-if="record" class="al-actions btn-toolbar">
+    <footer v-if="record && which !== 'history'" class="al-actions btn-toolbar">
       <button
         v-for="action in mainActions"
         :id="`Form_EditForm_action_${action.name}`"

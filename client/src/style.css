@@ -404,3 +404,7 @@ textarea.al-input { resize: vertical; }
 .al-batch-toggle { padding: 6px 12px 0; display: flex; justify-content: flex-end; }
 .al-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--al-border); background: var(--al-surface-2); }
 .al-batch select { flex: 1; min-width: 0; }
+
+/* Page history */
+.al-history__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.al-history__bar h2 { font-size: 16px; margin: 0; }
