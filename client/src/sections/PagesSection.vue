@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { boot, pageLink, post, showToast, state } from '../api.js';
+import { boot, get, pageLink, post, showToast, state } from '../api.js';
 import PageTree from '../components/PageTree.vue';
 import PageEditor from '../components/PageEditor.vue';
 import PreviewPane from '../components/PreviewPane.vue';
@@ -72,6 +72,49 @@ const addParent = ref(null);
 // Preset of the add form after a failed "Add new page here".
 const addPreset = ref({ type: '', errors: [] });
 const treeMenu = ref(null);
+
+// Batch actions on the pages checked in the tree (CMSBatchActionHandler).
+const batch = ref(false);
+const batchActions = ref([]);
+const batchAction = ref('');
+const selectedCount = ref(0);
+const batchBusy = ref(false);
+
+async function toggleBatch() {
+  batch.value = !batch.value;
+  tree.value?.setBatch(batch.value);
+  if (batch.value && !batchActions.value.length) {
+    try {
+      batchActions.value = (await get('/batch-action')).actions;
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+}
+
+async function runBatch() {
+  const ids = tree.value?.selectedIds() || [];
+  const action = batchActions.value.find((item) => item.value === batchAction.value);
+  if (!action || !ids.length || batchBusy.value) {
+    return;
+  }
+  // Confirmation like the classic batch actions.
+  if (!window.confirm(`You have ${ids.length} page(s) selected.\n\nDo you really want to ${action.title.toLowerCase()}?`)) {
+    return;
+  }
+  batchBusy.value = true;
+  try {
+    const result = await post('/batch-action', { action: action.value, ids });
+    showToast(result.toast, 'success');
+    await tree.value?.reloadTo(state.currentId);
+    tree.value?.setBatch(true);
+    selectedCount.value = 0;
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    batchBusy.value = false;
+  }
+}
 
 function startAdd() {
   if (!confirmLeave()) {
@@ -216,8 +259,21 @@ onBeforeUnmount(() => {
         <span class="al-spacer"></span>
         <PageSearch :current-id="state.currentId" @open="open" @active="(value) => (searching = value)" />
       </div>
+      <div class="al-batch-toggle">
+        <button type="button" class="al-btn al-btn--small" :aria-pressed="batch" :class="{ 'is-active': batch }" @click="toggleBatch">Batch actions</button>
+      </div>
+      <!-- IDs of the classic batch actions form (Behat steps use them). -->
+      <div v-if="batch" class="al-batch" role="group" aria-label="Batch actions">
+        <label class="al-visually-hidden" for="Form_BatchActionsForm_Action">Action</label>
+        <select id="Form_BatchActionsForm_Action" v-model="batchAction" class="al-input" name="Action">
+          <option value="">Choose an action…</option>
+          <option v-for="action in batchActions" :key="action.value" :value="action.value">{{ action.title }}</option>
+        </select>
+        <button id="Form_BatchActionsForm_action_submit" type="button" class="al-btn al-btn--small al-btn--primary" :disabled="!batchAction || !selectedCount || batchBusy" @click="runBatch">Go</button>
+        <span class="al-hint" role="status">{{ selectedCount }} selected</span>
+      </div>
       <div id="al-page-search-slot" class="al-page-search__slot"></div>
-      <PageTree v-show="!searching && view === 'tree'" ref="tree" @open="open" @menu="showMenu" />
+      <PageTree v-show="!searching && view === 'tree'" ref="tree" @open="open" @menu="showMenu" @selection="(count) => (selectedCount = count)" />
       <div v-if="view === 'list' && !searching" class="al-list-back">
         <button v-if="state.currentId || adding" type="button" class="al-btn al-btn--small" @click="backToList">← Back to list</button>
         <p v-else class="al-hint">The list of pages is shown on the right.</p>

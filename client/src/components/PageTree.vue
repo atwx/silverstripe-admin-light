@@ -8,7 +8,7 @@ import { get, post, showToast, state } from '../api.js';
  * level plus every level down to the current page (with siblings), deeper
  * levels load lazily.
  */
-const emit = defineEmits(['open', 'menu']);
+const emit = defineEmits(['open', 'menu', 'selection']);
 const element = ref(null);
 const failed = ref('');
 let tree = null;
@@ -174,7 +174,23 @@ async function moveBy(id, direction) {
   node.setFocus();
 }
 
-defineExpose({ select, update, reloadTo, expand, moveBy });
+/** Batch mode: checkboxes on/off (off clears the selection). */
+function setBatch(on) {
+  if (!tree) {
+    return;
+  }
+  if (!on) {
+    tree.selectAll(false);
+    emit('selection', 0);
+  }
+  tree.setOption('checkbox', on);
+}
+
+function selectedIds() {
+  return tree ? tree.getSelectedNodes().map((node) => Number(node.key)) : [];
+}
+
+defineExpose({ select, update, reloadTo, expand, moveBy, setBatch, selectedIds });
 
 onMounted(() => {
   tree = new Wunderbaum({
@@ -199,6 +215,10 @@ onMounted(() => {
     },
     strings: { loading: 'Loading…', loadError: 'Error loading', noData: 'No pages' },
     lazyLoad: (e) => fetchNodes({ ParentID: e.node.key }),
+    // Batch actions: checkboxes while the batch mode is on.
+    checkbox: false,
+    selectMode: 'multi',
+    select: () => emit('selection', tree.getSelectedNodes().length),
     // Drag and drop moves pages (keyboard: "Move up/down" in the context menu,
     // or the parent in the page's settings).
     dnd: {
@@ -213,7 +233,7 @@ onMounted(() => {
     },
     render: (e) => renderBadges(e.node, e.nodeElem),
     click: (e) => {
-      if (!e.node || e.info?.region === 'expander') {
+      if (!e.node || e.info?.region === 'expander' || e.info?.region === 'checkbox') {
         return;
       }
       emit('open', Number(e.node.key));

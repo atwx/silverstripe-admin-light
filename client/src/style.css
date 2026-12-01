@@ -400,3 +400,6 @@ textarea.al-input { resize: vertical; }
 .al-crumbs__button:hover { text-decoration: underline; }
 .al-view-switch { display: inline-flex; }
 .al-list-back { padding: 12px; }
+.al-batch-toggle { padding: 6px 12px 0; display: flex; justify-content: flex-end; }
+.al-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--al-border); background: var(--al-surface-2); }
+.al-batch select { flex: 1; min-width: 0; }

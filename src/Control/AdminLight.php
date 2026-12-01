@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Control;
 
+use SilverStripe\Model\List\ArrayList;
+use SilverStripe\Admin\CMSBatchAction;
 use SilverStripe\Core\Environment;
 use Atwx\AdminLight\Forms\SchemaBuilder;
 use SilverStripe\Admin\AdminRootController;
@@ -154,6 +156,7 @@ class AdminLight extends Controller
         'apiPageMenu',
         'apiDuplicatePage',
         'apiMovePage',
+        'apiBatchAction',
     ];
 
     private static array $url_handlers = [
@@ -169,6 +172,7 @@ class AdminLight extends Controller
         'api/page-menu/$ID!' => 'apiPageMenu',
         'api/duplicate-page/$ID!' => 'apiDuplicatePage',
         'api/move-page' => 'apiMovePage',
+        'api/batch-action' => 'apiBatchAction',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -1327,6 +1331,50 @@ class AdminLight extends Controller
     /**
      * A page by ID: the draft, or for archived pages their latest version.
      */
+    /**
+     * Batch actions of the pages section (CMSBatchActionHandler).
+     * GET lists the actions; POST runs one (action, ids[]) on the pages it applies to.
+     */
+    public function apiBatchAction(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        $cms = $this->sectionController('pages', $request);
+        if (!$cms instanceof CMSMain) {
+            return $this->json(['error' => 'No pages section'], 404);
+        }
+        $actions = [];
+        foreach ($cms->batchactions()->batchActions() as $segment => $definition) {
+            $action = CMSBatchAction::singleton($definition['class']);
+            if ($action->canView()) {
+                $actions[$segment] = $action;
+            }
+        }
+        if (!$request->isPOST()) {
+            $list = [];
+            foreach ($actions as $segment => $action) {
+                $list[] = ['value' => $segment, 'title' => (string) $action->getActionTitle()];
+            }
+            return $this->json(['actions' => $list]);
+        }
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $action = $actions[(string) $request->postVar('action')] ?? null;
+        if (!$action) {
+            return $this->json(['error' => 'Unknown batch action'], 400);
+        }
+        $ids = array_values(array_filter(array_map('intval', (array) $request->postVar('ids'))));
+        $ids = $ids ? (array) $action->applicablePages($ids) : [];
+        $pages = $ids ? Versioned::get_including_deleted(SiteTree::class)->byIDs($ids) : ArrayList::create();
+        $response = $action->run($pages);
+        return $this->json([
+            'toast' => $response->getStatusDescription(),
+            'status' => json_decode((string) $response->getBody(), true),
+        ], $response->getStatusCode() >= 400 ? $response->getStatusCode() : 200);
+    }
+
     /**
      * Items of the tree's context menu for one page: the page types that can be
      * added under it and whether it can be duplicated (like the classic tree menu).
