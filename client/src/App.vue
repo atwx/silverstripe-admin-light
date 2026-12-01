@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
       <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
       <a v-if="boot.member && boot.profile" class="al-link al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
       <span v-else-if="boot.member" class="al-member">{{ boot.member }}</span>
-      <a v-if="boot.logout" class="al-link" :href="boot.logout">Log out</a>
+      <a v-if="boot.logout" class="al-link cms-login-status__logout-link" :href="boot.logout">Log out</a>
       <template v-if="menuItem?.kind === 'pages'">
         <div class="al-segments al-segments--small" role="group" aria-label="Preview">
           <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>

@@ -79,7 +79,7 @@ function onSelect(event) {
         <button v-if="multiple || data.hasEmptyDefault" type="button" :aria-label="'Remove ' + (titles[id]?.title || id)" @click="remove(id)">×</button>
       </span>
       <span v-if="!ids.length" class="al-treedd__path">{{ data.emptyString || 'None' }}</span>
-      <button :id="field.id" type="button" class="al-btn al-btn--small" :aria-expanded="open" :disabled="field.disabled || field.readOnly" @click="toggle">
+      <button :id="field.id" type="button" class="al-btn al-btn--small treedropdownfield__dropdown-indicator" :aria-expanded="open" :disabled="field.disabled || field.readOnly" @click="toggle">
         {{ ids.length && !multiple ? 'Change…' : 'Choose…' }}
       </button>
     </div>

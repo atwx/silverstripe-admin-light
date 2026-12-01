@@ -177,9 +177,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <span v-for="flag in record.flags" :key="flag.key" class="al-badge" :class="'al-badge--' + flag.key" :title="flag.title">{{ flag.text }}</span>
       </div>
       <div class="al-editor__switch">
-        <div class="al-segments" role="tablist">
-          <button type="button" role="tab" :aria-selected="which === 'content'" :class="{ 'is-active': which === 'content' }" @click="switchForm('content')">Content</button>
-          <button type="button" role="tab" :aria-selected="which === 'settings'" :class="{ 'is-active': which === 'settings' }" @click="switchForm('settings')">Settings</button>
+        <!-- "cms-content-header-tabs": the classic Content/Settings switch (Behat). -->
+        <div class="al-segments cms-content-header-tabs" role="tablist">
+          <button type="button" role="tab" :aria-selected="which === 'content'" :class="{ 'is-active': which === 'content', active: which === 'content' }" @click="switchForm('content')">Content</button>
+          <button type="button" role="tab" :aria-selected="which === 'settings'" :class="{ 'is-active': which === 'settings', active: which === 'settings' }" @click="switchForm('settings')">Settings</button>
         </div>
         <a class="al-link" :href="record.link" target="_blank" rel="noopener">View page</a>
         <!-- With take_over_admin the classic page editor is no longer reachable. -->
