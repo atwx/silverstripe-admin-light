@@ -166,7 +166,12 @@ class SchemaBuilder
             'classes' => array_values(array_merge([get_class($field)], class_parents($field))),
             'hidden' => $field instanceof HiddenField,
             'hasData' => $field->hasData(),
+            // Also for fields that extensions describe (the React schema has it too).
+            'holderId' => $field->HolderID(),
         ];
+        if (isset($this->showIf[$field->getName()])) {
+            $node['showIf'] = array_map(fn ($values): array => array_map('strval', (array) $values), $this->showIf[$field->getName()]);
+        }
         // Extensions can describe a field completely and skip its (React) schema.
         $custom = null;
         $this->extend('customFieldSchema', $custom, $field);
@@ -190,9 +195,6 @@ class SchemaBuilder
         $node['message'] = $state['message'] ?? null;
         $node['stateData'] = $state['data'] ?? [];
         $node['required'] = !empty($schema['validation']['required']);
-        if (isset($this->showIf[$field->getName()])) {
-            $node['showIf'] = array_map(fn ($values): array => array_map('strval', (array) $values), $this->showIf[$field->getName()]);
-        }
 
         // Password + confirmation (and current password): its inputs, posted as
         // Name[_Password], Name[_ConfirmPassword], … ("showOnClick": behind a button).
