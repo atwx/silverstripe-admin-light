@@ -12,6 +12,21 @@ defineProps({
 // Selector of the header slot for the main tab bar (sections provide it).
 const headerTabs = inject('headerTabs', null);
 
+// Field errors of the form: tabs with an invalid field get a marker.
+const form = inject('form', null);
+
+function hasErrors(nodes) {
+  return (nodes || []).some((node) => {
+    if (node.tabs) {
+      return node.tabs.some((tab) => hasErrors(tab.children));
+    }
+    if (node.children) {
+      return hasErrors(node.children);
+    }
+    return !!(node.name && form?.errors?.[node.name]);
+  });
+}
+
 // Active tab per tab set, shared by the whole form.
 const activeTabs = inject('activeTabs', reactive({}));
 
@@ -71,7 +86,13 @@ async function onTabKeydown(event, set) {
           :aria-selected="activeTab(node) === tab.name"
           :tabindex="activeTab(node) === tab.name ? 0 : -1"
           @click="activeTabs[node.name] = tab.name"
-        >{{ tab.title }}</button>
+        >
+          {{ tab.title }}
+          <template v-if="hasErrors(tab.children)">
+            <span class="al-tab__error" aria-hidden="true">!</span>
+            <span class="al-visually-hidden"> (contains errors)</span>
+          </template>
+        </button>
       </div>
       </Teleport>
       <!-- v-show keeps editors and their state alive while switching tabs.
