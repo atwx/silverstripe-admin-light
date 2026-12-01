@@ -206,7 +206,7 @@ textarea.al-input { resize: vertical; }
 .al-message { margin: 4px 0 0; font-size: 12.5px; }
 .al-message--error, .al-message--required, .al-message--validation { color: var(--al-danger); }
 .al-message--warning { color: var(--al-warn); }
-.al-readonly { padding-top: 6px; color: var(--al-text); overflow-wrap: anywhere; }
+.al-readonly { margin: 0; padding-top: 6px; color: var(--al-text); overflow-wrap: anywhere; }
 .al-readonly--html { padding: 8px 10px; background: var(--al-surface-2); border-radius: var(--al-radius); }
 .al-literal { padding: 8px 0; }
 .al-heading { margin: 18px 0 4px; font-size: 15px; }

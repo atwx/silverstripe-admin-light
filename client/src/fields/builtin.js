@@ -191,8 +191,12 @@ export const ReadonlyValue = {
       if (match) {
         value = match.title;
       }
-      // ID and "readonly" class like the classic readonly fields.
-      return h('div', { id: field.id, class: 'al-readonly readonly' }, value === null || value === '' ? '–' : String(value));
+      // A <p> with ID and "readonly" class like the classic ReadonlyField;
+      // empty values read "('none')" as there.
+      if (value === null || value === undefined || value === '') {
+        return h('p', { id: field.id, class: 'al-readonly readonly' }, [h('i', "('none')")]);
+      }
+      return h('p', { id: field.id, class: 'al-readonly readonly' }, String(value));
     };
   },
 };
