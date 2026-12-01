@@ -1,0 +1,322 @@
+<script setup>
+import { computed, inject, nextTick, ref, watch } from 'vue';
+import { adminLink, get, mapAdminLink, navigate, post, showToast, useFormState, provideFormState, FieldNodes } from 'admin-light';
+
+/**
+ * Data table for a GridField of a section or record form (see
+ * GridFieldData / DataTableExtension): search and filter, sortable columns,
+ * paging, row links to the record form, row action menus and "add".
+ *
+ * Markup notes for the upstream Behat steps: the wrapper carries the
+ * GridField's ID and data-name, row actions sit in a menu opened by
+ * ".action-menu__toggle", buttons are found by text or title.
+ */
+const props = defineProps({
+  field: { type: Object, required: true },
+});
+
+const tables = inject('dataTables', null);
+const data = ref(props.field.data);
+watch(() => props.field.data, (value) => { data.value = value; });
+
+const loading = ref(false);
+const error = ref('');
+const openMenu = ref(null);
+const headingId = computed(() => `${data.value.id}__title`);
+const pages = computed(() => (data.value.perPage ? Math.max(1, Math.ceil(data.value.total / data.value.perPage)) : 1));
+
+// Search form: own form state, so its fields do not mix with the record form.
+const searchForm = useFormState();
+provideFormState(searchForm);
+const search = computed(() => data.value.search);
+const hasFilter = computed(() => Object.keys(search.value?.filters || {}).length > 0);
+const filterCount = computed(() => Object.keys(search.value?.filters || {}).length);
+// The filter panel shows all filter fields at once. Open/closed is kept with
+// the table state while the section is open.
+const searchOpen = ref(tables?.state[props.field.data.name]?.filtersOpen ?? hasFilter.value);
+watch(searchOpen, (open) => {
+  tables?.setState(data.value.name, { ...(tables.state[data.value.name] || {}), filtersOpen: open });
+});
+
+function resetSearchForm() {
+  if (search.value) {
+    searchForm.apply({ fields: search.value.fields });
+    Object.entries(search.value.filters || {}).forEach(([name, value]) => { searchForm.values[name] = value; });
+  }
+}
+resetSearchForm();
+
+function currentState() {
+  return tables?.state[data.value.name] || {};
+}
+
+async function reload(change = {}) {
+  const next = { ...currentState(), ...change };
+  tables?.setState(data.value.name, next);
+  loading.value = true;
+  error.value = '';
+  try {
+    data.value = await get('/grid', { path: data.value.path, state: JSON.stringify(tables?.state || { [data.value.name]: next }) });
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function runSearch() {
+  const filter = {};
+  Object.entries(searchForm.values).forEach(([name, value]) => {
+    if (value !== null && value !== '' && !(Array.isArray(value) && !value.length)) {
+      filter[name] = value;
+    }
+  });
+  reload({ filter, page: 1 });
+}
+
+function onSearchEnter(event) {
+  if (event.target.matches('input:not([type=checkbox]):not([type=radio]), select')) {
+    event.preventDefault();
+    runSearch();
+  }
+}
+
+async function resetSearch() {
+  Object.keys(searchForm.values).forEach((name) => { searchForm.values[name] = null; });
+  if (hasFilter.value) {
+    await reload({ filter: {}, page: 1 });
+  }
+}
+
+/** Like the classic admin: closing the search also clears it. */
+async function closeSearch() {
+  searchOpen.value = false;
+  await resetSearch();
+  document.getElementById(`${data.value.id}__filtertoggle`)?.focus();
+}
+
+async function toggleSearch() {
+  searchOpen.value = !searchOpen.value;
+  if (searchOpen.value) {
+    await nextTick();
+    document.getElementById(`${data.value.id}__search`)?.focus();
+  }
+}
+
+function sortBy(column) {
+  const sort = data.value.sort || {};
+  const dir = sort.column === column.name && sort.dir === 'asc' ? 'desc' : 'asc';
+  reload({ sort: column.name, dir });
+}
+
+function ariaSort(column) {
+  if (data.value.sort?.column !== column.name) {
+    return column.sortable ? 'none' : null;
+  }
+  return data.value.sort.dir === 'desc' ? 'descending' : 'ascending';
+}
+
+function goTo(page) {
+  reload({ page });
+}
+
+/** Server-rendered cell HTML: admin links point into the light admin. */
+function mapCell(html) {
+  if (!html || !html.includes('<a')) {
+    return html;
+  }
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  for (const anchor of doc.body.querySelectorAll('a[href]')) {
+    anchor.setAttribute('href', mapAdminLink(anchor.getAttribute('href')).href);
+  }
+  return doc.body.innerHTML;
+}
+
+function open(row, event) {
+  if (!row.link || event.defaultPrevented) {
+    return;
+  }
+  if (event.target.closest('a[href], button, input, select, textarea, .al-dt__actions')) {
+    return;
+  }
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  navigate(row.link);
+}
+
+// Wording of the classic admin for destructive row actions.
+const ROW_CONFIRM = [
+  ['action--archive', 'Are you sure you want to archive this record?', 'Archived'],
+  ['action--unlink', 'Are you sure you want to unlink this record?', 'Unlinked'],
+  ['gridfield-button-unlink', 'Are you sure you want to unlink this record?', 'Unlinked'],
+  ['action--delete', 'Are you sure you want to delete this record?', 'Deleted'],
+  ['gridfield-button-delete', 'Are you sure you want to delete this record?', 'Deleted'],
+];
+
+async function runAction(row, action) {
+  openMenu.value = null;
+  if (action.type === 'edit') {
+    navigate(action.link);
+    return;
+  }
+  if (action.type === 'url') {
+    window.location.href = mapAdminLink(action.url).href;
+    return;
+  }
+  const rule = ROW_CONFIRM.find(([cls]) => (action.classes || '').split(/\s+/).includes(cls));
+  if (rule && !window.confirm(rule[1])) {
+    return;
+  }
+  loading.value = true;
+  error.value = '';
+  try {
+    const result = await post('/grid-action', {
+      path: data.value.path,
+      state: JSON.stringify(tables?.state || {}),
+      action: action.name,
+    });
+    data.value = result;
+    showToast(result.toast || rule?.[2] || action.title, 'success');
+    tables?.changed(data.value.name);
+  } catch (e) {
+    error.value = e.message;
+    showToast(e.message, 'error');
+  } finally {
+    loading.value = false;
+  }
+}
+
+function toggleMenu(row) {
+  openMenu.value = openMenu.value === row.id ? null : row.id;
+  if (openMenu.value !== null) {
+    nextTick(() => document.querySelector(`#${CSS.escape(menuId(row))} button, #${CSS.escape(menuId(row))} a`)?.focus());
+  }
+}
+
+function menuId(row) {
+  return `${data.value.id}__actions-${row.id}`;
+}
+
+function onMenuKeydown(event, row) {
+  if (event.key === 'Escape') {
+    openMenu.value = null;
+    document.getElementById(`${menuId(row)}__toggle`)?.focus();
+  }
+}
+
+const hasActions = computed(() => data.value.rows.some((row) => row.link || row.actions.length));
+
+/** Text of the first cell, for "Edit …" and menu labels. */
+function rowLabel(row) {
+  const div = document.createElement('div');
+  div.innerHTML = row.cells[0] || '';
+  return div.textContent.trim() || `#${row.id}`;
+}
+const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.cells.map(mapCell) })));
+</script>
+
+<template>
+  <!-- ID and data-name of the GridField: Behat steps address tables by them. -->
+  <section :id="data.id" class="al-dt" :class="{ 'is-loading': loading }" :data-name="data.name" :aria-labelledby="data.title ? headingId : null" :aria-busy="loading">
+    <div class="al-dt__toolbar">
+      <h2 v-if="data.title" :id="headingId" class="al-dt__title">{{ data.title }}</h2>
+      <button
+        v-if="data.add"
+        type="button"
+        class="al-btn al-btn--primary"
+        @click="navigate(data.add.link)"
+      >{{ data.add.title }}</button>
+      <span class="al-spacer"></span>
+      <button
+        v-if="search"
+        :id="`${data.id}__filtertoggle`"
+        type="button"
+        class="al-btn"
+        :class="{ 'is-active': searchOpen }"
+        :title="searchOpen ? 'Hide search and filter' : 'Open search and filter'"
+        :aria-expanded="searchOpen"
+        :aria-controls="`${data.id}__searchbar`"
+        @click="toggleSearch"
+      >Filter<span v-if="filterCount" class="al-dt__badge"> ({{ filterCount }} active)</span></button>
+    </div>
+
+    <!-- Not a <form>: tables sit inside the section/record form. Enter in a field searches. -->
+    <div v-if="search" v-show="searchOpen" :id="`${data.id}__searchbar`" class="al-dt__search" role="search" :aria-label="`Search and filter ${data.title || data.name}`" @keydown.enter="onSearchEnter">
+      <div class="al-dt__filters">
+        <div class="al-dt__general">
+          <label class="al-label" :for="`${data.id}__search`">Search</label>
+          <input
+            :id="`${data.id}__search`"
+            v-model="searchForm.values[search.generalField]"
+            class="al-input"
+            type="search"
+            :name="search.generalField"
+            :placeholder="search.placeholder"
+          >
+        </div>
+        <FieldNodes :nodes="searchForm.fields.value.filter((node) => node.name !== search.generalField)" />
+      </div>
+      <div class="al-dt__searchactions">
+        <button type="button" class="al-btn al-btn--primary" @click="runSearch">Search</button>
+        <button type="button" class="al-btn" :disabled="!hasFilter" @click="resetSearch">Reset</button>
+        <button type="button" class="al-btn" title="Close" aria-label="Clear and close search" @click="closeSearch">Close</button>
+      </div>
+    </div>
+
+    <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
+
+    <div class="al-dt__scroll">
+      <table v-if="rows.length" class="al-dt__table">
+        <caption v-if="data.title" class="al-visually-hidden">{{ data.title }}</caption>
+        <thead>
+          <tr>
+            <th v-for="column in data.columns" :key="column.name" scope="col" :aria-sort="ariaSort(column)">
+              <button v-if="column.sortable && !data.readOnly" type="button" class="al-dt__sort" @click="sortBy(column)">
+                {{ column.title }}<span class="al-dt__sorticon" aria-hidden="true">{{ data.sort?.column === column.name ? (data.sort.dir === 'desc' ? '▼' : '▲') : '' }}</span>
+              </button>
+              <template v-else>{{ column.title }}</template>
+            </th>
+            <th v-if="hasActions" scope="col" class="al-dt__actions-col"><span class="al-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in rows" :key="row.id" :class="{ 'is-link': row.link }" @click="open(row, $event)">
+            <!-- Cell HTML straight in the cell, as in the classic GridField (Behat steps
+                 find a row by the element holding its text and look for buttons next to it). -->
+            <td v-for="(cell, index) in row.cells" :key="data.columns[index]?.name || index" v-html="cell"></td>
+            <td v-if="hasActions" class="al-dt__actions">
+              <!-- Rows open on click; this link is the way in for keyboard and screen readers. -->
+              <a v-if="row.link" class="al-btn al-btn--small al-dt__open" :href="adminLink(row.link)" :aria-label="`Edit ${rowLabel(row)}`" @click.prevent="navigate(row.link)">Edit</a>
+              <template v-if="row.actions.some((action) => action.type !== 'edit')">
+                <button
+                  :id="`${menuId(row)}__toggle`"
+                  type="button"
+                  class="al-btn al-btn--small action-menu__toggle"
+                  title="View actions"
+                  aria-haspopup="true"
+                  :aria-expanded="openMenu === row.id"
+                  :aria-controls="menuId(row)"
+                  @click="toggleMenu(row)"
+                >⋯</button>
+                <ul v-show="openMenu === row.id" :id="menuId(row)" class="al-dt__menu" @keydown="onMenuKeydown($event, row)">
+                  <li v-for="action in row.actions.filter((item) => item.type !== 'edit')" :key="action.name || action.title">
+                    <button type="button" class="al-dt__menuitem" @click="runAction(row, action)">{{ action.title }}</button>
+                  </li>
+                </ul>
+              </template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="al-hint">{{ hasFilter ? 'No results.' : 'No entries.' }}</p>
+    </div>
+
+    <nav v-if="pages > 1" class="al-dt__pager" :aria-label="`Pages of ${data.title || data.name}`">
+      <button type="button" class="al-btn al-btn--small" :disabled="data.page <= 1" title="Previous page" @click="goTo(data.page - 1)">‹</button>
+      <span>Page {{ data.page }} of {{ pages }} ({{ data.total }})</span>
+      <button type="button" class="al-btn al-btn--small" :disabled="data.page >= pages" title="Next page" @click="goTo(data.page + 1)">›</button>
+    </nav>
+  </section>
+</template>

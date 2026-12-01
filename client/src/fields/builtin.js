@@ -242,3 +242,46 @@ export function htmlOf(value) {
   div.textContent = value ?? '';
   return div.innerHTML;
 }
+
+/**
+ * ConfirmedPasswordField: password and confirmation (and the current password
+ * when required). With "showOnClick" the inputs open behind a button, as for
+ * existing members. Value: {_Password, _ConfirmPassword, _PasswordFieldVisible}.
+ */
+export const ConfirmedPasswordInput = {
+  ...common,
+  name: 'ConfirmedPasswordInput',
+  holder: false,
+  data() {
+    return { open: !this.field.data?.showOnClick };
+  },
+  render() {
+    const field = this.field;
+    const data = field.data || {};
+    const value = this.modelValue && typeof this.modelValue === 'object' ? this.modelValue : {};
+    const update = (key, input) => this.$emit('update:modelValue', {
+      ...value,
+      [key]: input,
+      ...(data.showOnClick ? { _PasswordFieldVisible: '1' } : {}),
+    });
+    if (!this.open) {
+      return h('div', { class: 'al-field al-field--wide' }, [
+        h('button', { type: 'button', class: 'al-btn', onClick: () => { this.open = true; } }, data.showOnClickTitle || 'Change Password'),
+      ]);
+    }
+    return h('div', { class: 'al-password-fields' }, (data.inputs || []).map((input) => h('div', { class: 'al-field' }, [
+      h('label', { class: 'al-label', for: input.id }, input.title),
+      h('div', { class: 'al-control' }, [h('input', {
+        id: input.id,
+        name: `${field.name}[${input.key}]`,
+        type: 'password',
+        class: 'al-input',
+        autocomplete: input.key === '_CurrentPassword' ? 'current-password' : 'new-password',
+        value: value[input.key] || '',
+        'aria-invalid': this.invalid ? 'true' : null,
+        disabled: field.disabled || field.readOnly,
+        onInput: (event) => update(input.key, event.target.value),
+      })]),
+    ])));
+  },
+};

@@ -24,12 +24,14 @@ Atwx\AdminLight\Control\AdminLight:
     'SilverStripe\Forms\ListboxField': 'atwx/silverstripe-admin-light:client/dist/fields/searchable-dropdown.js'
     # Renderers (a node's "renderer" wins over its field class).
     'grid-table': 'atwx/silverstripe-admin-light:client/dist/fields/grid-table.js'
+    'data-table': 'atwx/silverstripe-admin-light:client/dist/fields/data-table.js'
   extensions:
     - Atwx\AdminLight\Forms\RelationFieldsExtension
     - Atwx\AdminLight\Forms\AssetLinkFieldsExtension
 
 Atwx\AdminLight\Forms\SchemaBuilder:
   extensions:
+    - Atwx\AdminLight\Forms\DataTableExtension
     - Atwx\AdminLight\Forms\RelationFieldsExtension
     - Atwx\AdminLight\Forms\AssetLinkFieldsExtension
     # Fallback for all other GridFields: a read-only table. Keep it last.

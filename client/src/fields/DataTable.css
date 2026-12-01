@@ -1,0 +1,135 @@
+.al-dt {
+  margin: 0 0 1.5rem;
+}
+.al-dt.is-loading .al-dt__table {
+  opacity: 0.6;
+}
+.al-dt__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.al-dt__title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.al-dt__badge {
+  font-weight: 400;
+}
+.al-dt__search {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--al-border);
+  border-radius: var(--al-radius);
+  background: var(--al-surface-2);
+}
+.al-dt__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem 1rem;
+}
+.al-dt__filters .al-field,
+.al-dt__general {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+}
+.al-dt__searchactions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.al-dt__scroll {
+  overflow-x: auto;
+}
+.al-dt__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: var(--al-surface);
+}
+.al-dt__table th,
+.al-dt__table td {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--al-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.al-dt__table th {
+  font-weight: 600;
+  color: var(--al-muted);
+  white-space: nowrap;
+}
+.al-dt__sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.al-dt__sort:hover,
+.al-dt__sort:focus-visible {
+  color: var(--al-text);
+  text-decoration: underline;
+}
+.al-dt__sorticon {
+  margin-left: 0.25rem;
+  font-size: 0.7em;
+}
+.al-dt__table tr.is-link {
+  cursor: pointer;
+}
+.al-dt__table tbody tr:hover {
+  background: var(--al-surface-2);
+}
+.al-dt__actions .al-dt__open {
+  margin-right: 0.25rem;
+}
+.al-dt__actions-col,
+.al-dt__actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  position: relative;
+}
+.al-dt__menu {
+  position: absolute;
+  right: 0.5rem;
+  top: 100%;
+  z-index: 20;
+  min-width: 10rem;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--al-surface);
+  border: 1px solid var(--al-border);
+  border-radius: var(--al-radius);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  text-align: left;
+}
+.al-dt__menuitem {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--al-text);
+}
+.al-dt__menuitem:hover,
+.al-dt__menuitem:focus-visible {
+  background: var(--al-surface-2);
+}
+.al-dt__pager {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  color: var(--al-muted);
+}

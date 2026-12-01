@@ -66,7 +66,15 @@ async function track(request) {
 }
 
 async function handle(response) {
-  const data = await response.json().catch(() => ({ error: `${response.status} ${response.statusText}` }));
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // Not JSON (a PHP error page in dev mode): its first words say what went wrong.
+    const plain = new DOMParser().parseFromString(text, 'text/html').body?.textContent?.replace(/\s+/g, ' ').trim();
+    data = { error: `${response.status} ${response.statusText} ${(plain || '').slice(0, 300)}`.trim() };
+  }
   // 422: validation errors come with the form payload.
   if (!response.ok && response.status !== 422) {
     throw new Error(data.error || `${response.status} ${response.statusText}`);
@@ -203,4 +211,43 @@ export function pageLink(id) {
     target.searchParams.set('l', state.locale);
   }
   return target.pathname + target.search;
+}
+
+/**
+ * Toasts (short success/error notices), rendered by the shell with the classic
+ * admin's class names (.toasts .toast--success), which Behat steps look for.
+ */
+export const toasts = reactive([]);
+let toastSeq = 0;
+
+export function dismissToast(id) {
+  const index = toasts.findIndex((toast) => toast.id === id);
+  if (index >= 0) {
+    toasts.splice(index, 1);
+  }
+}
+
+export function showToast(text, type = 'success') {
+  if (!text) {
+    return;
+  }
+  const id = ++toastSeq;
+  toasts.push({ id, text, type });
+  setTimeout(() => dismissToast(id), 8000);
+}
+
+/** URL of a light admin path ("security/users/…"), keeping the locale. */
+export function adminLink(path) {
+  return withLocale(`${boot.base}/${String(path).replace(/^\/+/, '')}`);
+}
+
+/**
+ * Navigate inside the light admin (from sections and field modules). The shell
+ * asks about unsaved changes unless "force" is set (e.g. right after saving).
+ *
+ * @param {string} path light path, e.g. "security/users/EditForm/field/users/item/3"
+ * @param {{force?: boolean, replace?: boolean}} [options]
+ */
+export function navigate(path, options = {}) {
+  window.dispatchEvent(new CustomEvent('admin-light:navigate', { detail: { path, ...options } }));
 }

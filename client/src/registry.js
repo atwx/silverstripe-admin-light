@@ -1,6 +1,7 @@
 import { defineAsyncComponent, markRaw } from 'vue';
 import { boot } from './api.js';
 import * as builtin from './fields/builtin.js';
+import SudoMode from './fields/SudoMode.vue';
 
 /**
  * Field component lookup.
@@ -30,6 +31,7 @@ const byClass = {
   'SilverStripe\\Forms\\OptionsetField': builtin.OptionsetInput,
   'SilverStripe\\Forms\\DropdownField': builtin.SelectInput,
   'SilverStripe\\Forms\\CheckboxField': builtin.CheckboxInput,
+  'SilverStripe\\Forms\\ConfirmedPasswordField': builtin.ConfirmedPasswordInput,
   'SilverStripe\\Forms\\LiteralField': builtin.LiteralBlock,
   'SilverStripe\\Forms\\HeaderField': builtin.HeaderBlock,
   'SilverStripe\\Forms\\LabelField': builtin.HeaderBlock,
@@ -62,6 +64,10 @@ const byType = {
 export function resolveField(field) {
   if (field.hidden) {
     return null;
+  }
+  // The sudo mode prompt is not part of the form data.
+  if (field.component === 'SudoModePasswordField') {
+    return { component: SudoMode, submit: false };
   }
   for (const key of [field.renderer, ...(field.classes || []), field.component]) {
     if (key && boot.components?.[key]) {

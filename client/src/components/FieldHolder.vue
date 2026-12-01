@@ -11,7 +11,8 @@ const resolved = computed(() => resolveField(props.field));
 const visible = computed(() => Object.entries(props.field.showIf || {})
   .every(([name, values]) => values.includes(String(form.values[name] ?? ''))));
 const component = computed(() => resolved.value?.component);
-const withHolder = computed(() => component.value?.holder !== false);
+// Async runtime modules hide their "holder" flag, so the schema can say it too.
+const withHolder = computed(() => component.value?.holder !== false && props.field.holder !== false);
 const message = computed(() => form.errors[props.field.name] || props.field.message || null);
 
 const model = computed({
@@ -22,7 +23,7 @@ const model = computed({
 
 <template>
   <template v-if="component && visible">
-    <div v-if="withHolder" class="al-field" :class="[field.extraClass, { 'has-error': message }]">
+    <div v-if="withHolder" class="al-field" :class="[field.extraClass, { 'has-error': message, 'al-field--wide': !field.title }]">
       <label v-if="field.title" :id="field.id + '-label'" class="al-label" :for="field.id">
         <span v-html="htmlOf(field.title)"></span><span v-if="field.required" class="al-required" aria-hidden="true"> *</span>
       </label>

@@ -21,8 +21,10 @@ function activeTab(set) {
         <button
           v-for="tab in node.tabs"
           :key="tab.name"
+          :id="tab.id ? `${tab.id}__tab` : null"
           type="button"
           role="tab"
+          :aria-controls="tab.id || null"
           class="al-tab"
           :class="{ 'is-active': activeTab(node) === tab.name }"
           :aria-selected="activeTab(node) === tab.name"
@@ -34,9 +36,11 @@ function activeTab(set) {
       <div
         v-for="tab in node.tabs"
         v-show="activeTab(node) === tab.name"
+        :id="tab.id || null"
         :key="tab.name"
         class="al-tabpanel"
-        role="tabpanel"
+        :role="node.tabs.length > 1 ? 'tabpanel' : null"
+        :aria-labelledby="tab.id && node.tabs.length > 1 ? `${tab.id}__tab` : null"
         @al-reveal="activeTabs[node.name] = tab.name"
       >
         <FieldNodes :nodes="tab.children" />

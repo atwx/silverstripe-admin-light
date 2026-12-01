@@ -8,6 +8,13 @@ use Atwx\AdminLight\Forms\SchemaBuilder;
 use SilverStripe\Admin\AdminRootController;
 use SilverStripe\Admin\CMSMenu;
 use SilverStripe\Admin\LeftAndMain;
+use SilverStripe\Admin\ModelAdmin;
+use Atwx\AdminLight\Forms\GridFieldData;
+use SilverStripe\Control\HTTPResponse_Exception;
+use SilverStripe\Forms\GridField\GridField;
+use SilverStripe\Forms\GridField\GridFieldDetailForm;
+use SilverStripe\Forms\GridField\GridFieldDetailForm_ItemRequest;
+use Throwable;
 use SilverStripe\Admin\SingleRecordAdmin;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Forms\FormAction;
@@ -64,16 +71,19 @@ class AdminLight extends Controller
 
     /**
      * Sections the light admin renders, by url_segment of their LeftAndMain:
-     * "pages" (tree and page editor) or "form" (the controller's getEditForm()
-     * for one record, e.g. SingleRecordAdmin). Other menu items link to the
+     * "pages" (tree and page editor), "form" (the controller's getEditForm()
+     * for one record, e.g. SingleRecordAdmin) or "model" (ModelAdmin: data
+     * tables and record forms). "classic" keeps a section in the classic admin.
+     * Sections not listed get their kind from the controller class
+     * (SingleRecordAdmin: form, ModelAdmin: model); all others link to the
      * classic admin.
      *
      * @var array<string, string|null>
      */
     private static array $light_sections = [
         'pages' => 'pages',
-        'settings' => 'form',
-        'myprofile' => 'form',
+        // ArchiveAdmin is a ModelAdmin with its own list forms.
+        'archive' => 'classic',
     ];
 
     private static string $required_permission = 'CMS_ACCESS_CMSMain';
@@ -119,12 +129,18 @@ class AdminLight extends Controller
         'apiTree',
         'apiRecord',
         'apiSection',
+        'apiForm',
+        'apiGrid',
+        'apiGridAction',
     ];
 
     private static array $url_handlers = [
         'api/tree' => 'apiTree',
         'api/record/$ID!' => 'apiRecord',
         'api/section/$Segment!' => 'apiSection',
+        'api/form' => 'apiForm',
+        'api/grid-action' => 'apiGridAction',
+        'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
 
@@ -154,10 +170,11 @@ class AdminLight extends Controller
             return true;
         }
         $parts = explode('/', $path);
-        $kind = static::config()->get('light_sections')[$parts[0]] ?? null;
-        return match ($kind) {
+        return match ($this->sectionKind($parts[0])) {
             'pages' => count($parts) === 1 || (bool) preg_match('#^pages/edit/show/\d+$#', $path),
             'form' => count($parts) === 1,
+            // List and record forms: <segment>[/<tab>][/EditForm/field/<grid>/item/<id>[/ItemEditForm/field/…]][/edit]
+            'model' => (bool) preg_match('#^[\w-]+(/(?!EditForm/)[\w-]+)?((/(EditForm|ItemEditForm)/field/[\w-]+/item/(\d+|new))+(/edit)?)?$#', $path),
             default => false,
         };
     }
@@ -309,7 +326,7 @@ class AdminLight extends Controller
     public function apiSection(HTTPRequest $request): HTTPResponse
     {
         $segment = (string) $request->param('Segment');
-        if ((static::config()->get('light_sections')[$segment] ?? null) !== 'form') {
+        if ($this->sectionKind($segment) !== 'form') {
             return $this->json(['error' => 'Unknown section'], 404);
         }
         $controller = $this->sectionController($segment, $request);
@@ -364,19 +381,58 @@ class AdminLight extends Controller
         return $this->json(['message' => $message ?: _t(self::class . '.SAVED', 'Saved')] + $this->sectionPayload($controller, $controller->getEditForm()));
     }
 
-    protected function sectionController(string $segment, HTTPRequest $request): ?LeftAndMain
+    /**
+     * The section's controller, set up as if the classic admin had routed the
+     * request to it. ModelAdmins are initialised for the given model tab.
+     */
+    protected function sectionController(string $segment, HTTPRequest $request, ?string $tab = null): ?LeftAndMain
+    {
+        $class = $this->sectionClass($segment);
+        if (!$class) {
+            return null;
+        }
+        /** @var LeftAndMain $controller */
+        $controller = Injector::inst()->create($class);
+        $controller->setRequest($request);
+        // The response negotiator renders the edit form only for this header.
+        $request->addHeader('X-Pjax', 'CurrentForm');
+        if ($controller instanceof ModelAdmin) {
+            $request->setRouteParams(['ModelClass' => $tab]);
+            // init() picks the model tab (and checks access); it is protected.
+            (fn () => $this->doInit())->call($controller);
+        }
+        return $controller;
+    }
+
+    /**
+     * @return class-string<LeftAndMain>|null
+     */
+    protected function sectionClass(string $segment): ?string
     {
         foreach (AdminRootController::rules() as $pattern => $class) {
             if (strtok($pattern, '/') === $segment) {
-                /** @var LeftAndMain $controller */
-                $controller = Injector::inst()->create($class);
-                $controller->setRequest($request);
-                // The response negotiator renders the edit form only for this header.
-                $request->addHeader('X-Pjax', 'CurrentForm');
-                return $controller;
+                return $class;
             }
         }
         return null;
+    }
+
+    /**
+     * How the light admin shows a section: pages, form, model, or null (classic).
+     */
+    protected function sectionKind(string $segment): ?string
+    {
+        $configured = static::config()->get('light_sections')[$segment] ?? null;
+        if ($configured) {
+            return $configured === 'classic' ? null : $configured;
+        }
+        $class = $this->sectionClass($segment);
+        return match (true) {
+            $class === null => null,
+            is_a($class, SingleRecordAdmin::class, true) => 'form',
+            is_a($class, ModelAdmin::class, true) => 'model',
+            default => null,
+        };
     }
 
     /**
@@ -427,14 +483,10 @@ class AdminLight extends Controller
      */
     protected function menu(): array
     {
-        $sections = static::config()->get('light_sections');
         $items = [];
         foreach (CMSMenu::get_viewable_menu_items() as $code => $item) {
             $segment = $item->controller ? Config::forClass($item->controller)->get('url_segment') : null;
-            $kind = $segment && isset($sections[$segment]) ? $sections[$segment] : 'external';
-            if ($kind === 'form' && !is_a($item->controller, SingleRecordAdmin::class, true)) {
-                $kind = 'external';
-            }
+            $kind = ($segment ? $this->sectionKind($segment) : null) ?? 'external';
             $classic = Controller::join_links(Director::baseURL(), $item->url);
             $items[] = [
                 'code' => (string) $code,
@@ -446,6 +498,351 @@ class AdminLight extends Controller
             ];
         }
         return $items;
+    }
+
+    /**
+     * A section or record form by its light path (the classic admin URL without
+     * "admin/"): "security", "security/users",
+     * "security/groups/EditForm/field/groups/item/3",
+     * ".../item/3/ItemEditForm/field/Members/item/1", ".../item/new".
+     *
+     * GET ?path=&state= returns the form; POST (path, _action, fields) runs one
+     * of its actions. "state" is a JSON object: GridField name => table state.
+     */
+    public function apiForm(HTTPRequest $request): HTTPResponse
+    {
+        $path = trim((string) $request->requestVar('path'), '/');
+        $gridState = $this->gridStateFromRequest($request);
+        $resolved = $this->resolveFormPath($path, $request, $gridState);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        if (!$request->isPOST()) {
+            return $this->json($this->formPayload($resolved, $gridState));
+        }
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+
+        /** @var Form $form */
+        $form = $resolved['form'];
+        $handler = $resolved['itemRequest'] ?? $resolved['controller'];
+        $action = (string) $request->postVar('_action');
+        $known = array_filter($this->formActions($form), fn (array $a): bool => $a['name'] === $action);
+        if (!$known || !$handler->hasMethod($action)) {
+            return $this->json(['error' => 'Unknown action'], 400);
+        }
+
+        $submitted = array_filter((array) $request->postVar('_fields'), 'is_string');
+        $editable = [];
+        foreach ($form->Fields()->dataFields() as $name => $field) {
+            if (in_array($name, $submitted, true) && !$field->isReadonly() && !$field->isDisabled()) {
+                $editable[] = $name;
+            }
+        }
+        $form->loadDataFrom($this->submittedData($request, $form), Form::MERGE_CLEAR_MISSING | Form::MERGE_AS_SUBMITTED_VALUE, $editable);
+        $isDelete = in_array($action, ['doDelete', 'doArchive'], true);
+        if (!$isDelete) {
+            $result = $form->validate();
+            if (!$result->isValid()) {
+                return $this->json(['errors' => FormSchema::singleton()->getErrors($result)] + $this->formPayload($resolved, $gridState), 422);
+            }
+        }
+
+        $record = $form->getRecord();
+        $wasNew = $record && !$record->isInDB();
+        try {
+            $response = $handler->$action($form->getData(), $form);
+        } catch (ValidationException $e) {
+            return $this->json(['errors' => FormSchema::singleton()->getErrors($e->getResult())] + $this->formPayload($resolved, $gridState), 422);
+        } catch (HTTPResponse_Exception $e) {
+            $response = $e->getResponse();
+        }
+        if ($response instanceof HTTPResponse && $response->getStatusCode() >= 400) {
+            return $this->json(['error' => $response->getStatusDescription() ?: $response->getBody() ?: 'Action failed'], $response->getStatusCode());
+        }
+        /** @var LeftAndMain $controller */
+        $controller = $resolved['controller'];
+        $toast = rawurldecode((string) ($controller->getResponse()->getHeader('X-Status') ?? ''));
+        $message = $form->getMessage() ? ['text' => (string) $form->getMessage(), 'type' => (string) $form->getMessageType()] : null;
+        $form->clearFormState();
+        $controller->getEditForm()?->clearFormState();
+
+        // Where to go next: the new record, the same form, or the parent list.
+        $next = $path;
+        if ($wasNew && $record?->isInDB()) {
+            $next = preg_replace('#/item/new$#', '/item/' . $record->ID, $path);
+        } elseif ($record && !$record->isInDB() || $isDelete) {
+            $next = $this->parentFormPath($path);
+        }
+        $fresh = $this->resolveFormPath($next, $request, $gridState);
+        if ($fresh instanceof HTTPResponse) {
+            // The record left the list (e.g. a filter): back to the parent.
+            $next = $this->parentFormPath($next);
+            $fresh = $this->resolveFormPath($next, $request, $gridState);
+            if ($fresh instanceof HTTPResponse) {
+                return $fresh;
+            }
+        }
+        return $this->json([
+            'toast' => $toast ?: null,
+            // After "Create" the message belongs to the new record's form.
+            'message' => $next === $path || $wasNew ? $message : null,
+            'redirect' => $next !== $path ? $next : null,
+        ] + $this->formPayload($fresh, $gridState));
+    }
+
+    /**
+     * One page of a data table: GET ?path=<form path>/<form name>/field/<name>&state=
+     */
+    public function apiGrid(HTTPRequest $request): HTTPResponse
+    {
+        $resolved = $this->resolveGridPath((string) $request->getVar('path'), $request);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        return $this->json(GridFieldData::singleton()->describe($resolved['gridField'], $resolved['gridPath']));
+    }
+
+    /**
+     * A row action of a data table (unlink, delete, archive, …):
+     * POST path=<grid path>, state=, action=<the action's StateID name>
+     */
+    public function apiGridAction(HTTPRequest $request): HTTPResponse
+    {
+        if (!$request->isPOST() || !SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $resolved = $this->resolveGridPath((string) $request->postVar('path'), $request);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        $gridField = $resolved['gridField'];
+        $data = GridFieldData::singleton();
+        try {
+            if (!$data->runAction($gridField, (string) $request->postVar('action'), $request->postVars())) {
+                return $this->json(['error' => 'This action has expired, please reload'], 400);
+            }
+        } catch (ValidationException $e) {
+            return $this->json(['error' => $e->getMessage()], 422);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->json(['error' => $e->getResponse()->getBody() ?: 'Action failed'], $e->getResponse()->getStatusCode());
+        }
+        $toast = rawurldecode((string) ($resolved['controller']->getResponse()->getHeader('X-Status') ?? ''));
+        return $this->json(['toast' => $toast ?: null] + $data->describe($gridField, $resolved['gridPath']));
+    }
+
+    /**
+     * @return array{controller: LeftAndMain, gridField: GridField, gridPath: string}|HTTPResponse
+     */
+    protected function resolveGridPath(string $gridPath, HTTPRequest $request): array|HTTPResponse
+    {
+        $gridPath = trim($gridPath, '/');
+        if (!preg_match('#^(.+)/(EditForm|ItemEditForm)/field/([\w-]+)$#', $gridPath, $m)) {
+            return $this->json(['error' => 'Invalid path'], 400);
+        }
+        $gridState = $this->gridStateFromRequest($request);
+        $resolved = $this->resolveFormPath($m[1], $request, $gridState);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        $gridField = $resolved['form']->Fields()->dataFieldByName($m[3]);
+        if (!$gridField instanceof GridField) {
+            return $this->json(['error' => 'Not found'], 404);
+        }
+        if (isset($gridState[$m[3]])) {
+            GridFieldData::singleton()->applyState($gridField, $gridState[$m[3]]);
+        }
+        return ['controller' => $resolved['controller'], 'gridField' => $gridField, 'gridPath' => $gridPath];
+    }
+
+    /**
+     * Walks a form path like the classic request handlers would: section
+     * controller → its edit form → GridField → GridFieldDetailForm item request
+     * → item edit form → nested GridField → …
+     *
+     * @param array<string, array<string, mixed>> $gridState
+     * @return array{controller: LeftAndMain, form: Form, formName: string, path: string, itemRequest: ?GridFieldDetailForm_ItemRequest, gridPath: ?string}|HTTPResponse
+     */
+    protected function resolveFormPath(string $path, HTTPRequest $request, array $gridState = []): array|HTTPResponse
+    {
+        $parts = explode('/', preg_replace('#/edit$#', '', trim($path, '/')));
+        $segment = array_shift($parts);
+        if (!in_array($this->sectionKind((string) $segment), ['model', 'form'], true)) {
+            return $this->json(['error' => 'Unknown section'], 404);
+        }
+        $tab = ($parts && $parts[0] !== 'EditForm') ? array_shift($parts) : null;
+        try {
+            $controller = $this->sectionController((string) $segment, $request, $tab);
+        } catch (Throwable $e) {
+            return $this->json(['error' => 'Not found'], 404);
+        }
+        if (!$controller || !$controller->canView()) {
+            return $this->json(['error' => 'No access to this section'], 403);
+        }
+        // Canonical paths name the model tab, like the classic admin's links.
+        if ($tab === null && $controller instanceof ModelAdmin) {
+            $tab = basename($this->lightPath($controller->Link()));
+        }
+        $form = $controller->getEditForm();
+        if (!$form instanceof Form) {
+            return $this->json(['error' => 'This section has no form'], 404);
+        }
+        $formPath = $segment . ($tab !== null ? '/' . $tab : '');
+        $formName = 'EditForm';
+        $itemRequest = null;
+        $gridPath = null;
+        while ($parts) {
+            $step = array_splice($parts, 0, 5);
+            if (count($step) !== 5 || $step[0] !== $formName || $step[1] !== 'field' || $step[3] !== 'item') {
+                return $this->json(['error' => 'Invalid path'], 400);
+            }
+            [, , $fieldName, , $id] = $step;
+            $gridField = $form->Fields()->dataFieldByName($fieldName);
+            $detail = $gridField instanceof GridField ? $gridField->getConfig()->getComponentByType(GridFieldDetailForm::class) : null;
+            if (!$detail) {
+                return $this->json(['error' => 'Not found'], 404);
+            }
+            if (isset($gridState[$fieldName])) {
+                GridFieldData::singleton()->applyState($gridField, $gridState[$fieldName]);
+            }
+            if ($id === 'new') {
+                $record = Injector::inst()->create($gridField->getModelClass());
+            } else {
+                $record = $gridField->getList()->byID((int) $id);
+            }
+            if (!$record) {
+                return $this->json(['error' => 'That record was not found'], 404);
+            }
+            if ($record->hasMethod('canView') && $record->isInDB() && !$record->canView()) {
+                return $this->json(['error' => 'No access to this record'], 403);
+            }
+            $owner = $form->getController();
+            // Same as GridFieldDetailForm::handleItem() (protected there).
+            $itemRequest = (fn () => $this->getItemRequestHandler($gridField, $record, $owner))->call($detail);
+            if (!$detail->getValidator() && $record->hasMethod('getCMSCompositeValidator')) {
+                $detail->setValidator($record->getCMSCompositeValidator());
+            }
+            try {
+                $itemForm = $itemRequest->ItemEditForm();
+            } catch (HTTPResponse_Exception $e) {
+                return $this->json(['error' => $e->getResponse()->getBody() ?: 'No access'], $e->getResponse()->getStatusCode());
+            }
+            if (!$itemForm instanceof Form) {
+                return $this->json(['error' => 'No access to this record'], 403);
+            }
+            $gridPath = $formPath . '/' . $formName . '/field/' . $fieldName;
+            $formPath = $gridPath . '/item/' . $id;
+            $form = $itemForm;
+            $formName = 'ItemEditForm';
+        }
+        return [
+            'controller' => $controller,
+            'form' => $form,
+            'formName' => $formName,
+            'path' => $formPath,
+            'itemRequest' => $itemRequest,
+            'gridPath' => $gridPath,
+        ];
+    }
+
+    /**
+     * The list (or parent record) a record form belongs to.
+     */
+    protected function parentFormPath(string $path): string
+    {
+        return preg_replace('#/(EditForm|ItemEditForm)/field/[\w-]+/item/[^/]+$#', '', $path) ?? $path;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    protected function gridStateFromRequest(HTTPRequest $request): array
+    {
+        $state = json_decode((string) $request->requestVar('state'), true);
+        return is_array($state) ? array_filter($state, 'is_array') : [];
+    }
+
+    /**
+     * @param array{controller: LeftAndMain, form: Form, formName: string, path: string, itemRequest: ?GridFieldDetailForm_ItemRequest, gridPath: ?string} $resolved
+     * @param array<string, array<string, mixed>> $gridState
+     * @return array<string, mixed>
+     */
+    protected function formPayload(array $resolved, array $gridState): array
+    {
+        $controller = $resolved['controller'];
+        $form = $resolved['form'];
+        $itemRequest = $resolved['itemRequest'];
+        $segment = (string) strtok($resolved['path'], '/');
+
+        $tabs = [];
+        if ($controller instanceof ModelAdmin && count($controller->getManagedModels()) > 1) {
+            $current = $this->lightPath($controller->Link());
+            foreach ($controller->getManagedModels() as $tab => $options) {
+                $link = $this->lightPath($controller->getLinkForModelTab($tab));
+                $tabs[] = ['title' => (string) $options['title'], 'path' => $link, 'current' => $link === $current];
+            }
+        }
+
+        $breadcrumbs = [];
+        $nav = null;
+        if ($itemRequest) {
+            foreach ($itemRequest->Breadcrumbs() as $crumb) {
+                $breadcrumbs[] = ['title' => (string) $crumb->Title, 'path' => $crumb->Link ? $this->lightPath((string) $crumb->Link) : null];
+            }
+            $detail = $itemRequest->getGridField()->getConfig()->getComponentByType(GridFieldDetailForm::class);
+            $record = $itemRequest->getRecord();
+            $nav = ['prev' => null, 'next' => null, 'add' => null];
+            if ($record->isInDB() && $detail->getShowPagination()) {
+                $prev = $itemRequest->getPreviousRecordID();
+                $next = $itemRequest->getNextRecordID();
+                $nav['prev'] = $prev ? $resolved['gridPath'] . '/item/' . $prev : null;
+                $nav['next'] = $next ? $resolved['gridPath'] . '/item/' . $next : null;
+            }
+            if ($record->isInDB() && $detail->getShowAdd() && $record->canCreate()) {
+                $nav['add'] = $resolved['gridPath'] . '/item/new';
+            }
+        }
+
+        $message = $form->getMessage() ? ['text' => (string) $form->getMessage(), 'type' => (string) $form->getMessageType()] : null;
+        $form->clearFormState();
+
+        $schema = SchemaBuilder::create(static::config()->get('show_if') ?: [])
+            ->setContext(['formPath' => $resolved['path'], 'formName' => $resolved['formName'], 'gridState' => $gridState])
+            ->build($form->Fields());
+
+        return [
+            'path' => $resolved['path'],
+            'kind' => $itemRequest ? 'item' : 'list',
+            'section' => [
+                'title' => $controller->SectionTitle() ?: $controller->getTitle(),
+                'segment' => $segment,
+                'tabs' => $tabs,
+                'classicLink' => Controller::join_links(Director::baseURL(), 'admin', $resolved['path']),
+            ],
+            'title' => $itemRequest ? (string) ($breadcrumbs ? end($breadcrumbs)['title'] : $form->getRecord()?->getTitle()) : ($controller->SectionTitle() ?: $controller->getTitle()),
+            'breadcrumbs' => $breadcrumbs,
+            'nav' => $nav,
+            'actions' => $this->formActions($form),
+            'fields' => $schema,
+            'formMessage' => $message,
+        ];
+    }
+
+    /**
+     * Light path of a classic admin link: without base URL, "admin/", query
+     * string and the trailing "/edit".
+     */
+    protected function lightPath(string $link): string
+    {
+        $path = (string) parse_url($link, PHP_URL_PATH);
+        $base = rtrim(Director::baseURL(), '/');
+        if ($base !== '' && str_starts_with($path, $base)) {
+            $path = substr($path, strlen($base));
+        }
+        $path = trim($path, '/');
+        $path = preg_replace('#^admin(/|$)#', '', $path);
+        return preg_replace('#/edit$#', '', $path);
     }
 
     protected function buildForm(SiteTree $record, string $which): Form

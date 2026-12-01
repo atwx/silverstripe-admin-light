@@ -1,0 +1,203 @@
+<script setup>
+import { computed, provide, reactive, ref, watch } from 'vue';
+import { adminLink, get, navigate, post, showToast, state } from '../api.js';
+import { provideFormState, useFormState } from '../form-state.js';
+import FieldNodes from '../components/FieldNodes.vue';
+
+/**
+ * A ModelAdmin-like section (Security, ModelAdmins): the list form with its
+ * data tables, and the record forms of GridFieldDetailForm, nested as deep as
+ * the classic admin allows. The path is the classic URL without "admin/":
+ *   security/users
+ *   security/groups/EditForm/field/groups/item/3
+ *   security/groups/EditForm/field/groups/item/3/ItemEditForm/field/Members/item/1
+ *
+ * Table states (search, sort, page) are kept per GridField name while the
+ * section is open and sent with every request, so record navigation
+ * (previous/next) follows the list as it is shown.
+ */
+const props = defineProps({ path: { type: String, required: true } });
+
+const payload = ref(null);
+const loading = ref(false);
+const busy = ref('');
+const error = ref('');
+const message = ref(null);
+const loadKey = ref(0);
+const gridState = reactive({});
+// Message of the last action, shown by the form we navigate to (e.g. after "Create").
+let carryMessage = null;
+const form = useFormState();
+provideFormState(form);
+
+const dirty = computed(() => payload.value?.kind === 'item' && form.dirty.value);
+defineExpose({ dirty });
+
+const isItem = computed(() => payload.value?.kind === 'item');
+const tabs = computed(() => payload.value?.section?.tabs || []);
+const crumbs = computed(() => payload.value?.breadcrumbs || []);
+
+function params() {
+  return { path: props.path, state: JSON.stringify(gridState) };
+}
+
+provide('reloadForm', () => load());
+
+// Data tables read and update their state here and navigate through the shell.
+provide('dataTables', {
+  state: gridState,
+  setState(name, value) {
+    gridState[name] = value;
+  },
+  // A table changed records (row action): the form around it may show them too.
+  changed() {},
+});
+
+function apply(data) {
+  payload.value = data;
+  form.apply(data);
+  error.value = form.generalError.value;
+  loadKey.value++;
+}
+
+let loadNo = 0;
+async function load() {
+  const no = ++loadNo;
+  loading.value = true;
+  error.value = '';
+  try {
+    const data = await get('/form', params());
+    if (no !== loadNo) {
+      return;
+    }
+    message.value = data.formMessage || carryMessage;
+    carryMessage = null;
+    apply(data);
+    // Canonical path (e.g. "security" → "security/users"): keep the URL in sync.
+    if (data.path && data.path !== props.path.replace(/\/edit$/, '') && props.path.split('/').length < 2) {
+      navigate(data.path, { force: true, replace: true });
+    }
+  } catch (e) {
+    if (no === loadNo) {
+      payload.value = null;
+      error.value = e.message;
+    }
+  } finally {
+    if (no === loadNo) {
+      loading.value = false;
+    }
+  }
+}
+
+const CONFIRM = {
+  doDelete: 'Are you sure you want to delete this record?',
+  doArchive: 'Are you sure you want to archive this record?',
+};
+
+async function submit(action) {
+  if (busy.value || !action) {
+    return;
+  }
+  if (CONFIRM[action] && !window.confirm(CONFIRM[action])) {
+    return;
+  }
+  busy.value = action;
+  error.value = '';
+  message.value = null;
+  try {
+    const data = await post('/form', form.payload({ _action: action }), params());
+    if (data.toast) {
+      showToast(data.toast, 'success');
+    }
+    if (data.redirect) {
+      carryMessage = data.message || null;
+      apply(data);
+      navigate(data.redirect, { force: true, replace: !!data.path?.endsWith('/item/new') });
+      return;
+    }
+    message.value = data.message || null;
+    apply(data);
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = '';
+  }
+}
+
+function go(path, event) {
+  if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) {
+    return;
+  }
+  event?.preventDefault();
+  navigate(path);
+}
+
+const defaultAction = computed(() => (payload.value?.actions || []).find((a) => a.primary && !a.disabled)?.name
+  || (payload.value?.actions || []).find((a) => a.name === 'doSave')?.name);
+
+watch(() => [props.path, state.locale], load, { immediate: true });
+</script>
+
+<template>
+  <section class="al-editor al-model" :aria-busy="loading">
+    <header v-if="payload" class="al-editor__header al-model__header">
+      <!-- "breadcrumbs-wrapper": the class of the classic breadcrumbs (Behat steps use it). -->
+      <nav v-if="isItem && crumbs.length" class="al-breadcrumbs breadcrumbs-wrapper" aria-label="Breadcrumbs">
+        <ol>
+          <li v-for="(crumb, index) in crumbs" :key="index">
+            <a v-if="crumb.path && index < crumbs.length - 1" :href="adminLink(crumb.path)" @click="go(crumb.path, $event)">{{ crumb.title }}</a>
+            <span v-else aria-current="page">{{ crumb.title }}</span>
+          </li>
+        </ol>
+      </nav>
+      <div class="al-editor__title">
+        <h1>{{ isItem ? payload.title : payload.section.title }}</h1>
+        <nav v-if="isItem && payload.nav" class="al-record-nav" aria-label="Records">
+          <a v-if="payload.nav.prev" :href="adminLink(payload.nav.prev)" class="al-btn al-btn--small" aria-label="Go to previous record" title="Go to previous record" @click="go(payload.nav.prev, $event)">‹</a>
+          <a v-if="payload.nav.next" :href="adminLink(payload.nav.next)" class="al-btn al-btn--small" aria-label="Go to next record" title="Go to next record" @click="go(payload.nav.next, $event)">›</a>
+          <a v-if="payload.nav.add" :href="adminLink(payload.nav.add)" class="al-btn al-btn--small" aria-label="Add new record" title="Add new record" @click="go(payload.nav.add, $event)">+</a>
+        </nav>
+      </div>
+      <nav v-if="!isItem && tabs.length" class="al-model-tabs" aria-label="Models">
+        <a
+          v-for="tab in tabs"
+          :key="tab.path"
+          :href="adminLink(tab.path)"
+          class="al-model-tabs__link"
+          :class="{ 'is-active': tab.current }"
+          :aria-current="tab.current ? 'page' : null"
+          @click="go(tab.path, $event)"
+        >{{ tab.title }}</a>
+      </nav>
+    </header>
+
+    <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
+    <!-- "message": the class of classic form messages (Behat: I should see a "…" message). -->
+    <div v-if="message" class="message al-alert" :class="[message.type, message.type === 'good' ? 'al-alert--ok' : 'al-alert--error']" role="status" v-html="message.text"></div>
+
+    <form
+      v-if="payload"
+      :id="isItem ? 'Form_ItemEditForm' : 'Form_EditForm'"
+      class="al-form"
+      :class="{ 'is-loading': loading }"
+      novalidate
+      @submit.prevent="submit(defaultAction)"
+    >
+      <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+    </form>
+    <p v-else-if="loading" class="al-empty">Loading…</p>
+
+    <footer v-if="payload && payload.actions.length" class="al-actions">
+      <button
+        v-for="action in payload.actions"
+        :key="action.name"
+        type="button"
+        class="al-btn"
+        :class="{ 'al-btn--primary': action.primary, 'al-btn--danger': action.name === 'doDelete' }"
+        :disabled="!!busy || action.disabled"
+        @click="submit(action.name)"
+      >{{ action.title }}</button>
+      <span v-if="dirty" class="al-dirty">Unsaved changes</span>
+    </footer>
+  </section>
+</template>

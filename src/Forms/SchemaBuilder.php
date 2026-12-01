@@ -7,6 +7,8 @@ namespace Atwx\AdminLight\Forms;
 use Atwx\SiteTreeLight\Index\SiteTreeIndex;
 use SilverStripe\CMS\Model\SiteTree;
 use SilverStripe\Forms\CompositeField;
+use SilverStripe\Forms\ConfirmedPasswordField;
+use SilverStripe\Forms\PasswordField;
 use SilverStripe\Forms\FieldGroup;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\FormField;
@@ -43,6 +45,33 @@ class SchemaBuilder
     }
 
     /**
+     * Where the form lives, for extensions that need it: "formPath" (light path
+     * of the form, e.g. "security/users" or an item path), "formName"
+     * ("EditForm"/"ItemEditForm"), "gridState" (client state per GridField name).
+     * Without a formPath (the pages editor), relation GridFields are edited inline.
+     *
+     * @var array<string, mixed>
+     */
+    private array $context = [];
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    public function setContext(array $context): static
+    {
+        $this->context = $context;
+        return $this;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getContext(): array
+    {
+        return $this->context;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function build(FieldList $fields): array
@@ -75,6 +104,8 @@ class SchemaBuilder
             return [
                 'kind' => 'tab',
                 'name' => $field->getName(),
+                // "Root_Main" like the classic tab panels (Behat steps look for them).
+                'id' => $field->ID(),
                 'title' => $field->Title(),
                 'children' => $this->build($field->getChildren()),
             ];
@@ -145,6 +176,24 @@ class SchemaBuilder
             $node['showIf'] = array_map(fn ($values): array => array_map('strval', (array) $values), $this->showIf[$field->getName()]);
         }
 
+        // Password + confirmation (and current password): its inputs, posted as
+        // Name[_Password], Name[_ConfirmPassword], … ("showOnClick": behind a button).
+        if ($field instanceof ConfirmedPasswordField) {
+            $inputs = [];
+            foreach ($field->getChildren() as $child) {
+                if ($child instanceof PasswordField && preg_match('/\[(_\w+)\]$/', $child->getName(), $m)) {
+                    $inputs[] = ['key' => $m[1], 'title' => (string) $child->Title(), 'id' => $child->ID()];
+                }
+            }
+            $node['hasData'] = true;
+            $node['holder'] = false;
+            $node['value'] = null;
+            $node['data'] = [
+                'inputs' => $inputs,
+                'showOnClick' => (bool) (fn () => $this->showOnClick)->call($field),
+                'showOnClickTitle' => $field->getShowOnClickTitle() ?: _t(ConfirmedPasswordField::class . '.SHOWONCLICKTITLE', 'Change Password'),
+            ];
+        }
         // ListboxField uses the combobox of the searchable dropdowns: same value
         // format ({value, label} items) and inline options.
         if ($field instanceof ListboxField) {

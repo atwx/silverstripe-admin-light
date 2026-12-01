@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, provide, ref, watch } from 'vue';
 import { get, post, state } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
@@ -66,6 +66,8 @@ async function submit(action) {
 
 const defaultAction = computed(() => (payload.value?.actions || []).find((a) => a.primary && !a.disabled)?.name
   || payload.value?.actions?.[0]?.name);
+
+provide('reloadForm', () => load());
 
 watch(() => [props.segment, state.locale], load);
 onMounted(load);

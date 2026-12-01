@@ -31,6 +31,7 @@ export default defineConfig({
         'fields/image-field': 'client/src/fields/image-field.js',
         'fields/link-field': 'client/src/fields/link-field.js',
         'fields/searchable-dropdown': 'client/src/fields/searchable-dropdown.js',
+        'fields/data-table': 'client/src/fields/data-table.js',
       },
       formats: ['es'],
       cssFileName: 'admin-light',

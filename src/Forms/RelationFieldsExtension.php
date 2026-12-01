@@ -42,6 +42,10 @@ class RelationFieldsExtension extends Extension
         if ($custom !== null || !$field instanceof GridField || $field->isReadonly()) {
             return;
         }
+        // Section and item forms show GridFields as data tables (DataTableExtension).
+        if (!empty($this->getOwner()->getContext()['formPath'])) {
+            return;
+        }
         $list = $field->getList();
         if ($list instanceof HasManyList) {
             $custom = $this->hasManySchema($field, $list);

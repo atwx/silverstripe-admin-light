@@ -1,10 +1,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { boot, pageLink, state, withLocale, writePref } from './api.js';
+import { adminLink, boot, dismissToast, pageLink, state, toasts, withLocale, writePref } from './api.js';
 import PagesSection from './sections/PagesSection.vue';
 import FormSection from './sections/FormSection.vue';
+import ModelSection from './sections/ModelSection.vue';
 
 const section = ref(null);
+// Path below the admin base, e.g. "security/users/EditForm/field/users/item/3".
+const route = ref('');
 const current = ref(fromLocation());
 
 const menuItem = computed(() => boot.menu?.find((item) => item.segment === current.value && item.kind !== 'external') || null);
@@ -15,12 +18,35 @@ function fromLocation() {
   if (locale && boot.locales?.some((item) => item.code === locale)) {
     state.locale = locale;
   }
-  const rest = window.location.pathname.slice(boot.base.length).replace(/^\/+/, '');
+  const rest = window.location.pathname.slice(boot.base.length).replace(/^\/+/, '').replace(/\/+$/, '');
+  route.value = rest;
   return rest.split('/')[0] || null;
 }
 
+// Same wording as the classic admin (its Behat features check the text).
+const LEAVE_MESSAGE = 'Are you sure you want to navigate away from this page?\n\n'
+  + 'WARNING: Your changes have not been saved.\n\n'
+  + 'Press OK to continue, or Cancel to stay on the current page.';
+
 function confirmLeave() {
-  return !section.value?.dirty || window.confirm('Discard unsaved changes?');
+  return !section.value?.dirty || window.confirm(LEAVE_MESSAGE);
+}
+
+function focusContent() {
+  requestAnimationFrame(() => document.getElementById('al-content')?.focus());
+}
+
+/** Navigation requested by a section or field module (see navigate() in api.js). */
+function onNavigate(event) {
+  const { path, force, replace } = event.detail;
+  if (!force && !confirmLeave()) {
+    return;
+  }
+  const clean = String(path).replace(/^\/+/, '').replace(/\/+$/, '');
+  window.history[replace ? 'replaceState' : 'pushState']({}, '', adminLink(clean));
+  route.value = clean;
+  current.value = clean.split('/')[0] || null;
+  focusContent();
 }
 
 function go(item, event) {
@@ -33,9 +59,10 @@ function go(item, event) {
   }
   state.currentId = null;
   current.value = item.segment;
+  route.value = item.segment;
   window.history.pushState({}, '', withLocale(item.link));
   // Move focus to the new content like a page load would (screen readers, keyboard).
-  requestAnimationFrame(() => document.getElementById('al-content')?.focus());
+  focusContent();
 }
 
 function changeLocale(event) {
@@ -71,8 +98,10 @@ function onBeforeUnload(event) {
 onMounted(() => {
   window.addEventListener('popstate', onPopState);
   window.addEventListener('beforeunload', onBeforeUnload);
+  window.addEventListener('admin-light:navigate', onNavigate);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('admin-light:navigate', onNavigate);
   window.removeEventListener('popstate', onPopState);
   window.removeEventListener('beforeunload', onBeforeUnload);
 });
@@ -122,7 +151,15 @@ onBeforeUnmount(() => {
     <main id="al-content" class="al-content" tabindex="-1">
       <PagesSection v-if="menuItem?.kind === 'pages'" ref="section" />
       <FormSection v-else-if="menuItem?.kind === 'form'" :key="menuItem.segment" ref="section" :segment="menuItem.segment" />
+      <ModelSection v-else-if="menuItem?.kind === 'model'" :key="menuItem.segment" ref="section" :path="route" />
       <p v-else class="al-empty">This section is not available.</p>
     </main>
+    <!-- Class names of the classic admin's toasts (Behat steps look for them). -->
+    <div class="toasts al-toasts" role="status" aria-live="polite">
+      <div v-for="toast in toasts" :key="toast.id" class="toast" :class="`toast--${toast.type}`">
+        <span class="toast__content">{{ toast.text }}</span>
+        <button type="button" class="toast__close" aria-label="Close" @click="dismissToast(toast.id)">×</button>
+      </div>
+    </div>
   </div>
 </template>

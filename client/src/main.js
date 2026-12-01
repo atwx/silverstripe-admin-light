@@ -9,7 +9,7 @@ import './icons.css';
 import './style.css';
 import App from './App.vue';
 
-export { boot, state, get, post, upload, injectStyle, pageLink, openPage, mapAdminLink, withLocale, draftChanged } from './api.js';
+export { boot, state, get, post, upload, injectStyle, pageLink, openPage, mapAdminLink, withLocale, draftChanged, showToast, navigate, adminLink } from './api.js';
 export { htmlOf, shortClass, Unsupported } from './fields/builtin.js';
 export { resolveField } from './registry.js';
 export { useFormState, provideFormState } from './form-state.js';
