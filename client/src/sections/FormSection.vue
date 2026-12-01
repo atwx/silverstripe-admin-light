@@ -3,6 +3,7 @@ import { computed, onMounted, provide, ref, watch } from 'vue';
 import { get, post, showToast, state } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
+import UnsavedNotice from '../components/UnsavedNotice.vue';
 
 /**
  * A section that edits one record through its LeftAndMain's edit form
@@ -86,7 +87,7 @@ onMounted(load);
 
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-    <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading }" novalidate @submit.prevent="submit(defaultAction)">
+    <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit(defaultAction)">
       <fieldset class="al-form__fields">
         <FieldNodes :key="loadKey" :nodes="form.fields.value" />
       </fieldset>
@@ -104,7 +105,7 @@ onMounted(load);
         :disabled="!!busy || action.disabled"
         @click="submit(action.name)"
       >{{ action.title }}</button>
-      <span v-if="dirty" class="al-dirty">Unsaved changes</span>
+      <UnsavedNotice :dirty="dirty" />
     </footer>
   </section>
 </template>

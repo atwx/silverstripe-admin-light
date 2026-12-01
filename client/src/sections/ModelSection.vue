@@ -3,6 +3,7 @@ import { computed, provide, reactive, ref, watch } from 'vue';
 import { adminLink, boot, get, navigate, post, showToast, state } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
+import UnsavedNotice from '../components/UnsavedNotice.vue';
 
 /**
  * A ModelAdmin-like section (Security, ModelAdmins): the list form with its
@@ -241,7 +242,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
       v-if="payload"
       :id="formId"
       class="al-form"
-      :class="{ 'is-loading': loading }"
+      :class="{ 'is-loading': loading, changed: dirty }"
       novalidate
       @submit.prevent="submit(defaultAction)"
     >
@@ -262,7 +263,11 @@ watch(() => [props.path, state.locale], load, { immediate: true });
         :class="{ 'al-btn--primary': action.primary, 'al-btn--danger': action.name === 'doDelete' }"
         :disabled="!!busy || action.disabled"
         @click="submit(action.name)"
-      >{{ action.title }}</button>
+      >
+        <!-- Classic icons: tick while saved, save while there are changes. -->
+        <span v-if="action.name === 'doSave'" class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span>
+        {{ action.title }}
+      </button>
       <!-- Secondary actions ("More options": unpublish, archive …) in a menu. -->
       <div v-for="(group, title) in actionGroups" :key="title" class="al-actions__group">
         <button
@@ -285,7 +290,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
           </li>
         </ul>
       </div>
-      <span v-if="dirty" class="al-dirty">Unsaved changes</span>
+      <UnsavedNotice :dirty="dirty" />
     </footer>
   </section>
 </template>

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { boot, draftChanged, get, post, pageLink, state, withLocale } from '../api.js';
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
+import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
 
 const props = defineProps({ id: { type: Number, required: true } });
@@ -135,7 +136,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-    <form v-if="payload" class="al-form" :class="{ 'is-loading': loading }" novalidate @submit.prevent="submit('save')">
+    <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
       <FieldNodes :key="loadKey" :nodes="form.fields.value" />
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>
@@ -147,7 +148,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <button v-if="record.canUnpublish" type="button" class="al-btn al-btn--quiet" :disabled="!!busy" @click="submit('unpublish')">Unpublish</button>
       </template>
       <span v-else class="al-hint">Read only</span>
-      <span v-if="dirty" class="al-dirty">Unsaved changes</span>
+      <UnsavedNotice :dirty="dirty" />
       <!-- Always rendered, so screen readers announce the message when it appears. -->
       <span class="al-notice" role="status">{{ dirty ? '' : notice }}</span>
     </footer>

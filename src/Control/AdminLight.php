@@ -9,6 +9,7 @@ use SilverStripe\Admin\AdminRootController;
 use SilverStripe\Admin\CMSMenu;
 use SilverStripe\Admin\LeftAndMain;
 use SilverStripe\Admin\ModelAdmin;
+use SilverStripe\Admin\Forms\UnsavedChangesIndicator;
 use Atwx\AdminLight\Forms\GridFieldData;
 use SilverStripe\Control\HTTPResponse_Exception;
 use SilverStripe\Forms\GridField\GridField;
@@ -250,6 +251,8 @@ class AdminLight extends Controller
         $boot = [
             'menu' => $menu,
             'sections' => $sections,
+            // Reminder about unsaved changes after these minutes (classic indicator config).
+            'unsavedChanges' => Config::inst()->get(UnsavedChangesIndicator::class, 'minutes') ?: ['notice' => 5, 'warning' => 10],
             'profile' => isset($sections['myprofile']) ? $this->Link('myprofile') : null,
             'takeover' => (bool) static::config()->get('take_over_admin'),
             'logout' => SecurityToken::inst()->addToUrl(Controller::join_links(Director::baseURL(), Security::logout_url())),
