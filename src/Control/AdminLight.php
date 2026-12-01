@@ -226,6 +226,11 @@ class AdminLight extends Controller
      */
     public function index(HTTPRequest $request): HTTPResponse|string|\SilverStripe\ORM\FieldType\DBHTMLText
     {
+        // Record paths can be deeper than the URL rule (nested GridField items);
+        // the client routes them, so the rest of the URL counts as handled.
+        while (!$request->allParsed()) {
+            $request->shift();
+        }
         $menu = $this->menu();
         if (!$request->param('Section')) {
             // Like the classic admin: /admin opens the first section.
@@ -506,7 +511,7 @@ class AdminLight extends Controller
                     }
                 } elseif ($field instanceof CompositeField) {
                     // Actions in a popover ("More options") stay together in a menu.
-                    $collect($field->getChildren(), $field instanceof PopoverField ? ((string) ($field->getPopoverTitle() ?: $field->Title()) ?: 'More options') : $group);
+                    $collect($field->getChildren(), $field instanceof PopoverField ? 'More options' : $group);
                 }
             }
         };
@@ -894,6 +899,12 @@ class AdminLight extends Controller
             }
             $nav = ['prev' => null, 'next' => null, 'add' => null];
             if ($record->isInDB() && $detail->getShowPagination()) {
+                // Adjacent records are looked up around the paginator's page: use
+                // the page that holds this record (the client's page may be stale).
+                $page = GridFieldData::singleton()->pageOf($itemRequest->getGridField(), (int) $record->ID);
+                if ($page) {
+                    $itemRequest->getGridField()->getState()->GridFieldPaginator->currentPage = $page;
+                }
                 $prev = $itemRequest->getPreviousRecordID();
                 $next = $itemRequest->getNextRecordID();
                 $nav['prev'] = $prev ? $resolved['gridPath'] . '/item/' . $prev : null;

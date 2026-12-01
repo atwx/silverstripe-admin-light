@@ -386,6 +386,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
             class="al-input"
             type="search"
             :name="search.generalField.replace(/^Search__/, 'SearchBox__')"
+            :value.attr="searchForm.values[search.generalField] || ''"
             :placeholder="search.placeholder"
           >
         </div>
@@ -401,7 +402,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
     <div class="al-dt__scroll">
-      <table v-if="rows.length" class="al-dt__table">
+      <table class="al-dt__table">
         <caption v-if="data.title" class="al-visually-hidden">{{ data.title }}</caption>
         <thead>
           <tr>
@@ -448,9 +449,12 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
               </template>
             </td>
           </tr>
+          <!-- Wording of the classic GridField for an empty list. -->
+          <tr v-if="!rows.length" class="ss-gridfield-item ss-gridfield-no-items">
+            <td :colspan="data.columns.length + (hasActions ? 1 : 0)" class="al-hint">No items found</td>
+          </tr>
         </tbody>
       </table>
-      <p v-else class="al-hint">{{ hasFilter ? 'No results.' : 'No entries.' }}</p>
     </div>
 
     <nav v-if="data.perPage && data.total" class="al-dt__pager" :aria-label="`Pages of ${data.title || data.name}`">

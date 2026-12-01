@@ -79,6 +79,9 @@ class GridFieldData
     public function describe(GridField $gridField, string $path): array
     {
         $config = $gridField->getConfig();
+        // Lets the components augment the columns; GridFieldDataColumns picks its
+        // status flag column (Title/Name) here.
+        $gridField->getColumns();
         $columns = $config->getComponentByType(GridFieldDataColumns::class);
         $names = $columns ? array_keys($columns->getDisplayFields($gridField)) : [];
         $sortable = $this->sortableColumns($gridField);
