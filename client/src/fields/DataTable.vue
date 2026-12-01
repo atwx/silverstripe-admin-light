@@ -423,7 +423,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
           </tr>
         </thead>
         <tbody class="ss-gridfield-items">
-          <tr v-for="row in rows" :key="row.id" class="ss-gridfield-item" :class="{ 'is-link': row.link }" @click="open(row, $event)">
+          <tr v-for="(row, index) in rows" :key="row.id" class="ss-gridfield-item" :class="{ 'is-link': row.link, first: index === 0, last: index === rows.length - 1 }" @click="open(row, $event)">
             <!-- Cell HTML straight in the cell, as in the classic GridField (Behat steps
                  find a row by the element holding its text and look for buttons next to it). -->
             <td v-for="(cell, index) in row.cells" :key="data.columns[index]?.name || index" :class="`col-${(data.columns[index]?.name || '').replace(/\./g, '-')}`" v-html="cell"></td>

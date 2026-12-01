@@ -103,6 +103,7 @@ onMounted(load);
         class="al-btn"
         :class="{ 'al-btn--primary': action.primary }"
         :disabled="!!busy || action.disabled"
+        :readonly="action.readonly || null"
         @click="submit(action.name)"
       >{{ action.title }}</button>
       <UnsavedNotice :dirty="dirty" />

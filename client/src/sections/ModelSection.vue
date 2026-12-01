@@ -262,6 +262,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
         class="al-btn"
         :class="{ 'al-btn--primary': action.primary, 'al-btn--danger': action.name === 'doDelete' }"
         :disabled="!!busy || action.disabled"
+        :readonly="action.readonly || null"
         @click="submit(action.name)"
       >
         <!-- Classic icons: tick while saved, save while there are changes. -->
@@ -285,6 +286,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
               type="button"
               class="al-actions__menuitem"
               :disabled="!!busy || action.disabled"
+        :readonly="action.readonly || null"
               @click="openGroup = null; submit(action.name)"
             >{{ action.title }}</button>
           </li>

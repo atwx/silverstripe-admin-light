@@ -380,7 +380,7 @@ class AdminLight extends Controller
         }
 
         $action = (string) $request->postVar('_action');
-        $actions = array_filter($this->formActions($form), fn (array $a): bool => $a['name'] === $action);
+        $actions = array_filter($this->formActions($form), fn (array $a): bool => $a['name'] === $action && empty($a['readonly']));
         if (!$actions || !$controller->hasMethod($action)) {
             return $this->json(['error' => 'Unknown action'], 400);
         }
@@ -503,15 +503,15 @@ class AdminLight extends Controller
         $collect = function (iterable $fields, ?string $group) use (&$collect, &$actions): void {
             foreach ($fields as $field) {
                 if ($field instanceof FormAction) {
-                    if (!$field->isReadonly()) {
-                        $actions[] = [
-                            'name' => (string) $field->actionName(),
-                            'title' => (string) $field->Title(),
-                            'primary' => str_contains((string) $field->extraClass(), 'btn-primary'),
-                            'disabled' => (bool) $field->isDisabled(),
-                            'group' => $group,
-                        ];
-                    }
+                    // Read-only actions (e.g. until sudo mode is verified) stay visible.
+                    $actions[] = [
+                        'name' => (string) $field->actionName(),
+                        'title' => (string) $field->Title(),
+                        'primary' => str_contains((string) $field->extraClass(), 'btn-primary'),
+                        'disabled' => (bool) $field->isDisabled() || $field->isReadonly(),
+                        'readonly' => $field->isReadonly(),
+                        'group' => $group,
+                    ];
                 } elseif ($field instanceof CompositeField) {
                     // Actions in a popover ("More options") stay together in a menu.
                     $collect($field->getChildren(), $field instanceof PopoverField ? 'More options' : $group);
@@ -575,7 +575,7 @@ class AdminLight extends Controller
         $form = $resolved['form'];
         $handler = $resolved['itemRequest'] ?? $resolved['controller'];
         $action = (string) $request->postVar('_action');
-        $known = array_filter($this->formActions($form), fn (array $a): bool => $a['name'] === $action);
+        $known = array_filter($this->formActions($form), fn (array $a): bool => $a['name'] === $action && empty($a['readonly']));
         if (!$known || !$handler->hasMethod($action)) {
             return $this->json(['error' => 'Unknown action'], 400);
         }

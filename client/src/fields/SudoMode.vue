@@ -55,14 +55,15 @@ async function verify() {
 </script>
 
 <template>
-  <div class="al-sudo al-alert" role="region" aria-label="Verify your identity">
+  <!-- Class names and wording of the classic sudo mode field (Behat). -->
+  <div class="al-sudo al-alert sudo-mode-password-field" role="region" aria-label="Verify your identity">
     <p>These fields require you to verify your identity before you can edit them.</p>
-    <button v-if="!open" type="button" class="al-btn" @click="show">Verify identity</button>
+    <button v-if="!open" type="button" class="al-btn sudo-mode-password-field__notice-button" @click="show">Verify to continue</button>
     <!-- Not a <form>: this sits inside the record form. -->
     <div v-else class="al-sudo__form" @keydown.enter.prevent="verify">
       <label :for="`${field.id}__password`">Your password</label>
-      <input :id="`${field.id}__password`" ref="input" v-model="password" class="al-input" type="password" autocomplete="current-password" :aria-invalid="error ? 'true' : null" :aria-describedby="error ? `${field.id}__error` : null">
-      <button type="button" class="al-btn al-btn--primary" :disabled="busy" @click="verify">Verify</button>
+      <input :id="`${field.id}__password`" ref="input" v-model="password" name="SudoModePassword" class="al-input" type="password" autocomplete="current-password" :aria-invalid="error ? 'true' : null" :aria-describedby="error ? `${field.id}__error` : null">
+      <button type="button" class="al-btn al-btn--primary sudo-mode-password-field__verify-button" :disabled="busy" @click="verify">Verify</button>
       <p v-if="error" :id="`${field.id}__error`" class="al-message al-message--error" role="alert">{{ error }}</p>
     </div>
   </div>

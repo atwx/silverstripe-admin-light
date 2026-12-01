@@ -380,22 +380,30 @@ export const PermissionCheckboxes = {
         }
         emit('update:modelValue', next);
       };
-      return h('div', { class: 'al-permissions', id: props.field.id }, (props.field.data?.categories || []).map((category) => h('fieldset', { class: 'al-permissions__group' }, [
+      // Codes implied by a broader one, as in the classic field: ADMIN implies all,
+      // "Access to all CMS sections" all CMS_ACCESS_* codes. They show as checked
+      // and disabled; the stored selection stays, so unchecking restores it.
+      const implied = (code) => (value.ADMIN && code !== 'ADMIN')
+        || (value.CMS_ACCESS_LeftAndMain && code.startsWith('CMS_ACCESS_') && code !== 'CMS_ACCESS_LeftAndMain');
+      return h('div', { class: ['al-permissions', props.field.extraClass], id: props.field.id }, (props.field.data?.categories || []).map((category) => h('fieldset', { class: 'al-permissions__group' }, [
         h('legend', category.title),
-        ...category.items.map((item) => h('div', { class: 'al-check' }, [
-          h('input', {
-            id: item.id,
-            type: 'checkbox',
-            name: `${props.field.name}[${item.code}]`,
-            value: item.code,
-            checked: item.disabled ? item.checked : !!value[item.code],
-            disabled: item.disabled || props.field.readOnly || props.field.disabled,
-            'aria-describedby': item.help ? `${item.id}__help` : null,
-            onChange: (event) => toggle(item.code, event.target.checked),
-          }),
-          h('label', { for: item.id }, [item.title, item.note ? h('small', { class: 'al-permissions__note' }, ` (${item.note})`) : null]),
-          item.help ? h('span', { id: `${item.id}__help`, class: 'al-visually-hidden' }, item.help) : null,
-        ])),
+        ...category.items.map((item) => {
+          const byBroader = !item.disabled && implied(item.code);
+          return h('div', { class: 'al-check' }, [
+            h('input', {
+              id: item.id,
+              type: 'checkbox',
+              name: `${props.field.name}[${item.code}]`,
+              value: item.code,
+              checked: item.disabled ? item.checked : (byBroader || !!value[item.code]),
+              disabled: item.disabled || byBroader || props.field.readOnly || props.field.disabled,
+              'aria-describedby': item.help ? `${item.id}__help` : null,
+              onChange: (event) => toggle(item.code, event.target.checked),
+            }),
+            h('label', { for: item.id }, [item.title, item.note ? h('small', { class: 'al-permissions__note' }, ` (${item.note})`) : null]),
+            item.help ? h('span', { id: `${item.id}__help`, class: 'al-visually-hidden' }, item.help) : null,
+          ]);
+        }),
       ])));
     };
   },
