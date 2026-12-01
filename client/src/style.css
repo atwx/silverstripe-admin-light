@@ -89,6 +89,7 @@ a { color: var(--al-accent); }
   border-right: 1px solid var(--al-border);
   min-height: 0;
   display: flex;
+  flex-direction: column;
 }
 .al-tree { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 6px 0; }
 .al-tree__body { flex: 1; min-height: 0; }
@@ -329,7 +330,8 @@ textarea.al-input { resize: vertical; }
 .al-btn__icon { display: inline-block; width: 1em; margin-right: 4px; }
 .al-btn__icon.font-icon-tick::before { content: '✓'; }
 .al-btn__icon.font-icon-save::before { content: '●'; }
-.al-tree-toolbar { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--al-border); }
+.al-tree-toolbar { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--al-border); flex: none; }
+.al-add-page__step > .al-check { display: flex; margin: 4px 0; }
 .al-add-page__step { margin: 16px 0; }
 .al-add-page__type { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: var(--al-radius); }
 .al-add-page__type.selected { background: var(--al-surface-2); }

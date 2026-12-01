@@ -222,7 +222,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
         </nav>
       </div>
       <div :id="headerTabsId" class="al-header-tabs cms-content-header-tabs"></div>
-      <nav v-if="!isItem && tabs.length" class="al-model-tabs" aria-label="Models">
+      <nav v-if="!isItem && tabs.length" class="al-model-tabs ui-tabs-nav" aria-label="Models">
         <a
           v-for="tab in tabs"
           :key="tab.path"

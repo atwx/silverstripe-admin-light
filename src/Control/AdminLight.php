@@ -734,7 +734,9 @@ class AdminLight extends Controller
             }
             $form->loadDataFrom($data);
             $response = $form->doAdd($data, $form);
-            if (!preg_match('#/show/(\d+)#', (string) $response->getHeader('Location'), $m)) {
+            // Ajax redirects carry the URL in X-ControllerURL (see AdminController::redirect()).
+            $target = (string) ($response->getHeader('X-ControllerURL') ?: $response->getHeader('Location'));
+            if (!preg_match('#/show/(\d+)#', $target, $m)) {
                 return $this->json(['error' => $response->getStatusDescription() ?: 'Could not create the page'], $response->getStatusCode() >= 400 ? $response->getStatusCode() : 400);
             }
             return $this->json([
@@ -776,7 +778,7 @@ class AdminLight extends Controller
             ],
             'parentField' => SchemaBuilder::create()->build(new FieldList($parentField))[0] ?? null,
             'types' => $types,
-            'selected' => (string) $recordType->Value(),
+            'selected' => (string) $recordType->getValue(),
         ]);
     }
 
@@ -1197,10 +1199,13 @@ class AdminLight extends Controller
      */
     protected function findPage(int $id): ?SiteTree
     {
-        $record = SiteTree::get()->byID($id);
-        if (!$record && $id) {
-            $record = Versioned::get_latest_version(SiteTree::class, $id);
+        if (!$id) {
+            return null;
         }
+        // Same lookup as the classic editor: draft, then live, then the archive.
+        $cms = CMSMain::create();
+        $cms->setRequest($this->getRequest());
+        $record = $cms->getRecord($id);
         return $record instanceof SiteTree ? $record : null;
     }
 
@@ -1212,7 +1217,9 @@ class AdminLight extends Controller
         $known = array_filter($this->actionsOf($record->getCMSActions()), fn (array $a): bool => $a['name'] === $action && empty($a['readonly']));
         /** @var CMSMain $cms */
         $cms = $this->sectionController('pages', $request);
-        if (!$known || !$cms instanceof CMSMain || !$cms->hasMethod($action) || !$cms->checkAccessAction($action)) {
+        // Form actions are not in CMSMain's allowed_actions; being one of the
+        // record's own CMS actions is what allows them (as for a form submission).
+        if (!$known || !$cms instanceof CMSMain || !$cms->hasMethod($action)) {
             return $this->json(['error' => 'Unknown action'], 400);
         }
         $cms->setCurrentRecordID($record->ID);

@@ -61,8 +61,8 @@ async function verify() {
     <button v-if="!open" type="button" class="al-btn sudo-mode-password-field__notice-button" @click="show">Verify to continue</button>
     <!-- Not a <form>: this sits inside the record form. -->
     <div v-else class="al-sudo__form" @keydown.enter.prevent="verify">
-      <label :for="`${field.id}__password`">Your password</label>
-      <input :id="`${field.id}__password`" ref="input" v-model="password" name="SudoModePassword" class="al-input" type="password" autocomplete="current-password" :aria-invalid="error ? 'true' : null" :aria-describedby="error ? `${field.id}__error` : null">
+      <label for="SudoModePassword">Your password</label>
+      <input id="SudoModePassword" ref="input" v-model="password" name="SudoModePassword" class="al-input" type="password" autocomplete="current-password" :aria-invalid="error ? 'true' : null" :aria-describedby="error ? `${field.id}__error` : null">
       <button type="button" class="al-btn al-btn--primary sudo-mode-password-field__verify-button" :disabled="busy" @click="verify">Verify</button>
       <p v-if="error" :id="`${field.id}__error`" class="al-message al-message--error" role="alert">{{ error }}</p>
     </div>

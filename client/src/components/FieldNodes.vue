@@ -77,7 +77,7 @@ async function onTabKeydown(event, set) {
         <button
           v-for="tab in node.tabs"
           :key="tab.name"
-          :id="tab.id ? `${tab.id}__tab` : null"
+          :id="tab.id ? `tab-${tab.id}` : null"
           type="button"
           role="tab"
           :aria-controls="tab.id || null"
@@ -104,7 +104,7 @@ async function onTabKeydown(event, set) {
         :key="tab.name"
         class="al-tabpanel"
         :role="node.tabs.length > 1 ? 'tabpanel' : null"
-        :aria-labelledby="tab.id && node.tabs.length > 1 ? `${tab.id}__tab` : null"
+        :aria-labelledby="tab.id && node.tabs.length > 1 ? `tab-${tab.id}` : null"
         @al-reveal="activeTabs[node.name] = tab.name"
       >
         <FieldNodes :nodes="tab.children" :depth="depth + 1" />
