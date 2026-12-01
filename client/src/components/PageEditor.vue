@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { boot, draftChanged, get, post, pageLink, showToast, state, withLocale } from '../api.js';
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import UnsavedNotice from './UnsavedNotice.vue';
@@ -146,6 +146,33 @@ function switchForm(name) {
   load();
 }
 
+const FORM_TABS = [
+  { name: 'content', title: 'Content' },
+  { name: 'settings', title: 'Settings' },
+];
+
+/** Keyboard model of the Content/Settings tabs (automatic activation). */
+async function onFormTabKeydown(event) {
+  const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' };
+  if (!(event.key in keys)) {
+    return;
+  }
+  event.preventDefault();
+  const index = FORM_TABS.findIndex((tab) => tab.name === which.value);
+  const move = keys[event.key];
+  let next;
+  if (move === 'first') {
+    next = 0;
+  } else if (move === 'last') {
+    next = FORM_TABS.length - 1;
+  } else {
+    next = (index + move + FORM_TABS.length) % FORM_TABS.length;
+  }
+  switchForm(FORM_TABS[next].name);
+  await nextTick();
+  document.getElementById(`al-form-tab-${which.value}`)?.focus();
+}
+
 function onKey(event) {
   if ((event.ctrlKey || event.metaKey) && event.key === 's') {
     event.preventDefault();
@@ -179,9 +206,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       </div>
       <div class="al-editor__switch">
         <!-- "cms-content-header-tabs": the classic Content/Settings switch (Behat). -->
-        <div class="al-segments cms-content-header-tabs" role="tablist">
-          <button type="button" role="tab" :aria-selected="which === 'content'" :class="{ 'is-active': which === 'content', active: which === 'content' }" @click="switchForm('content')">Content</button>
-          <button type="button" role="tab" :aria-selected="which === 'settings'" :class="{ 'is-active': which === 'settings', active: which === 'settings' }" @click="switchForm('settings')">Settings</button>
+        <!-- ARIA tabs: arrow keys, Home and End switch; only the active one is in the tab order.
+             "cms-tabset-nav-primary"/"nav-item": classes of the classic primary tabs (Behat). -->
+        <div class="al-segments cms-content-header-tabs cms-tabset-nav-primary" role="tablist" aria-label="Page editor" @keydown="onFormTabKeydown">
+          <button
+            v-for="tab in FORM_TABS"
+            :key="tab.name"
+            :id="`al-form-tab-${tab.name}`"
+            type="button"
+            role="tab"
+            class="nav-item"
+            aria-controls="Form_EditForm"
+            :aria-selected="which === tab.name"
+            :tabindex="which === tab.name ? 0 : -1"
+            :class="{ 'is-active': which === tab.name, active: which === tab.name }"
+            @click="switchForm(tab.name)"
+          >{{ tab.title }}</button>
         </div>
         <a class="al-link" :href="record.link" target="_blank" rel="noopener">View page</a>
         <!-- With take_over_admin the classic page editor is no longer reachable. -->
