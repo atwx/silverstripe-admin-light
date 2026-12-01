@@ -1200,33 +1200,9 @@ class AdminLight extends Controller
     protected function buildForm(SiteTree $record, string $which): Form
     {
         $fields = $which === 'settings' ? $record->getSettingsFields() : $record->getCMSFields();
-        if ($which !== 'settings') {
-            $this->moveMetadataToTab($fields);
-        }
         $form = $this->dataForm($record, $fields, 'EditForm');
         $this->extend('updateEditForm', $form, $record, $which);
         return $form;
-    }
-
-    /**
-     * SiteTree puts the meta fields into a collapsed "Metadata" group at the end of
-     * the main tab. Give them a tab of their own (after the main tab) instead.
-     */
-    protected function moveMetadataToTab(FieldList $fields): void
-    {
-        $group = $fields->fieldByName('Root.Main.Metadata');
-        $root = $fields->fieldByName('Root');
-        if (!$group instanceof CompositeField || !$root instanceof TabSet) {
-            return;
-        }
-        $fields->removeByName('Metadata');
-        $tab = Tab::create('Metadata', $group->Title());
-        // Hook of the classic toggle header: upstream steps click it to show the fields.
-        $tab->addExtraClass('ui-accordion-header');
-        $root->insertAfter('Main', $tab);
-        foreach ($group->getChildren() as $child) {
-            $tab->push($child);
-        }
     }
 
     /**
