@@ -113,6 +113,7 @@ class SchemaBuilder
                 // "Root_Main" like the classic tab panels (Behat steps look for them).
                 'id' => $field->ID(),
                 'title' => $field->Title(),
+                'extraClass' => $field->extraClass() ?: null,
                 'children' => $this->build($field->getChildren()),
             ];
         }

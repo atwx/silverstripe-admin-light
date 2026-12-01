@@ -93,7 +93,7 @@ async function onTabKeydown(event, set) {
           role="tab"
           :aria-controls="tab.id || null"
           class="al-tab ui-tabs-tab nav-item"
-          :class="{ 'is-active': activeTab(node) === tab.name }"
+          :class="[tab.extraClass, { 'is-active': activeTab(node) === tab.name }]"
           :aria-selected="activeTab(node) === tab.name"
           :tabindex="activeTab(node) === tab.name ? 0 : -1"
           @click="activeTabs[node.name] = tab.name"

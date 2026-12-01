@@ -9,6 +9,7 @@ const props = defineProps({ id: { type: Number, required: true } });
 const emit = defineEmits(['saved', 'navigate']);
 
 const payload = ref(null);
+const formEl = ref(null);
 const which = ref('content');
 const loading = ref(false);
 const busy = ref('');
@@ -119,7 +120,7 @@ async function submit(action) {
       error.value = 'A block could not be saved, please check it.';
       return;
     }
-    const data = await post(`/record/${props.id}`, form.payload({ _action: action, form: which.value }));
+    const data = await post(`/record/${props.id}`, form.payload({ _action: action, form: which.value }, formEl.value));
     apply(data);
     if (!data.errors) {
       notice.value = data.message || '';
@@ -191,7 +192,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <!-- ID of the classic form error message (Behat). -->
     <p v-if="error" :id="'Form_EditForm_error'" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-    <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
+    <form v-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
       <FieldNodes :key="loadKey" :nodes="form.fields.value" />
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>

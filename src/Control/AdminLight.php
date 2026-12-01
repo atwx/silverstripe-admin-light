@@ -1157,6 +1157,8 @@ class AdminLight extends Controller
         }
         $fields->removeByName('Metadata');
         $tab = Tab::create('Metadata', $group->Title());
+        // Hook of the classic toggle header: upstream steps click it to show the fields.
+        $tab->addExtraClass('ui-accordion-header');
         $root->insertAfter('Main', $tab);
         foreach ($group->getChildren() as $child) {
             $tab->push($child);

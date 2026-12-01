@@ -69,8 +69,23 @@ export function useFormState() {
     initial.value = data.errors?.length ? '' : JSON.stringify(pick());
   }
 
+  /**
+   * Take over select values that were changed without an event (autofill,
+   * scripts setting "select.value"), so what is shown is what gets saved.
+   */
+  function syncFromDom(root) {
+    // Selects of nested forms (blocks inside the page form) belong to those.
+    const owner = root?.closest('.al-block') || null;
+    root?.querySelectorAll('select[name]:not([multiple])').forEach((el) => {
+      if ((el.closest('.al-block') || null) === owner && el.name in values && el.value !== String(values[el.name] ?? '')) {
+        values[el.name] = el.value;
+      }
+    });
+  }
+
   /** Values to POST: submitted fields plus the field list. */
-  function payload(extra = {}) {
+  function payload(extra = {}, root = null) {
+    syncFromDom(root);
     return { ...pick(), _fields: submitted.value, ...extra };
   }
 

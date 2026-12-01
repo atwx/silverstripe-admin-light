@@ -72,7 +72,7 @@ async function load() {
 
 async function save() {
   try {
-    const data = await post(`/element/${props.element.id}`, form.payload());
+    const data = await post(`/element/${props.element.id}`, form.payload({}, root.value));
     form.apply(data);
     if (data.errors) {
       expanded.value = true;

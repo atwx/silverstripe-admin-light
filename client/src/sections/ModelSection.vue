@@ -20,6 +20,7 @@ import UnsavedNotice from '../components/UnsavedNotice.vue';
 const props = defineProps({ path: { type: String, required: true } });
 
 const payload = ref(null);
+const formEl = ref(null);
 const loading = ref(false);
 const busy = ref('');
 const error = ref('');
@@ -146,7 +147,7 @@ async function submit(action) {
   error.value = '';
   message.value = null;
   try {
-    const data = await post('/form', form.payload({ _action: action }), params());
+    const data = await post('/form', form.payload({ _action: action }, formEl.value), params());
     if (data.toast) {
       showToast(data.toast, 'success');
     }
@@ -240,6 +241,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
     <div v-if="message" class="message al-alert" :class="[message.type, message.type === 'good' ? 'al-alert--ok' : 'al-alert--error']" role="status" v-html="message.text"></div>
 
     <form
+      ref="formEl"
       v-if="payload"
       :id="formId"
       class="al-form"

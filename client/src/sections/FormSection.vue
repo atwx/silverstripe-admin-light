@@ -13,6 +13,7 @@ import UnsavedNotice from '../components/UnsavedNotice.vue';
 const props = defineProps({ segment: { type: String, required: true } });
 
 const payload = ref(null);
+const formEl = ref(null);
 const loading = ref(false);
 const busy = ref('');
 const error = ref('');
@@ -53,7 +54,7 @@ async function submit(action) {
   busy.value = action;
   error.value = '';
   try {
-    const data = await post(`/section/${props.segment}`, form.payload({ _action: action }));
+    const data = await post(`/section/${props.segment}`, form.payload({ _action: action }, formEl.value));
     apply(data);
     if (!data.errors) {
       // Toasts are a live region, so screen readers announce them too.
@@ -88,7 +89,7 @@ onMounted(load);
     <!-- ID of the classic form error message (Behat). -->
     <p v-if="error" :id="'Form_EditForm_error'" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-    <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit(defaultAction)">
+    <form v-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit(defaultAction)">
       <fieldset class="al-form__fields">
         <FieldNodes :key="loadKey" :nodes="form.fields.value" />
       </fieldset>
