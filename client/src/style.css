@@ -53,7 +53,8 @@ a { color: var(--al-accent); }
   background: var(--al-surface);
   border-bottom: 1px solid var(--al-border);
 }
-.al-brand { font-size: 15px; }
+.al-brand { font-size: 15px; font-weight: 700; color: var(--al-text); text-decoration: none; }
+.al-brand:hover, .al-brand:focus-visible { text-decoration: underline; }
 .al-brand__sub { color: var(--al-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .al-spacer { flex: 1; }
 .al-member { color: var(--al-muted); }

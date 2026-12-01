@@ -112,16 +112,12 @@ onBeforeUnmount(() => {
 <template>
   <!-- "cms": the class Silverstripe's Behat steps look for ("I should see the CMS"). -->
   <div class="al-app cms">
-    <a class="al-skip" href="#al-content">Skip to main content</a>
+    <!-- Class names of the classic skip link and target (Behat accessibility steps). -->
+    <a class="al-skip cms-container-skip-link" href="#al-content">Skip main navigation</a>
     <header class="al-topbar">
-      <strong class="al-brand">{{ boot.siteTitle }}</strong>
+      <a class="al-brand cms-sitename__title" :href="withLocale(boot.base)">{{ boot.siteTitle }}</a>
       <span class="al-spacer"></span>
-      <label v-if="boot.locales?.length" class="al-locale">
-        <span class="al-visually-hidden">Locale</span>
-        <select :value="state.locale" @change="changeLocale">
-          <option v-for="locale in boot.locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
-        </select>
-      </label>
+
       <template v-if="menuItem?.kind === 'pages'">
         <div class="al-segments al-segments--small" role="group" aria-label="Preview">
           <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>
@@ -131,9 +127,15 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
-      <a v-if="boot.member && boot.profile" class="al-link al-member" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
+      <a v-if="boot.member && boot.profile" class="al-link al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
       <span v-else-if="boot.member" class="al-member">{{ boot.member }}</span>
       <a v-if="boot.logout" class="al-link" :href="boot.logout">Log out</a>
+      <label v-if="boot.locales?.length" class="al-locale">
+        <span class="al-visually-hidden">Locale</span>
+        <select :value="state.locale" @change="changeLocale">
+          <option v-for="locale in boot.locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
+        </select>
+      </label>
     </header>
     <nav class="al-nav" aria-label="Main menu">
       <ul>
@@ -151,7 +153,7 @@ onBeforeUnmount(() => {
         </li>
       </ul>
     </nav>
-    <main id="al-content" class="al-content" tabindex="-1">
+    <main id="al-content" class="al-content cms-container-skip-link-target" tabindex="-1">
       <PagesSection v-if="menuItem?.kind === 'pages'" ref="section" />
       <FormSection v-else-if="menuItem?.kind === 'form'" :key="menuItem.segment" ref="section" :segment="menuItem.segment" />
       <ModelSection v-else-if="menuItem?.kind === 'model'" :key="menuItem.segment" ref="section" :path="route" />

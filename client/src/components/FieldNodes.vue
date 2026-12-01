@@ -1,5 +1,5 @@
 <script setup>
-import { inject, reactive } from 'vue';
+import { inject, nextTick, reactive } from 'vue';
 import FieldHolder from './FieldHolder.vue';
 
 defineOptions({ name: 'FieldNodes' });
@@ -19,6 +19,32 @@ function activeTab(set) {
   const name = activeTabs[set.name];
   return set.tabs.some((tab) => tab.name === name) ? name : set.tabs[0]?.name;
 }
+
+/**
+ * ARIA tabs with automatic activation: arrow keys, Home and End move to a tab
+ * and show it; only the active tab is in the tab order (roving tabindex).
+ */
+async function onTabKeydown(event, set) {
+  const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' };
+  if (!(event.key in keys)) {
+    return;
+  }
+  event.preventDefault();
+  const index = set.tabs.findIndex((tab) => tab.name === activeTab(set));
+  const move = keys[event.key];
+  let next;
+  if (move === 'first') {
+    next = 0;
+  } else if (move === 'last') {
+    next = set.tabs.length - 1;
+  } else {
+    next = (index + move + set.tabs.length) % set.tabs.length;
+  }
+  activeTabs[set.name] = set.tabs[next].name;
+  const list = event.currentTarget;
+  await nextTick();
+  list.querySelectorAll('[role=tab]')[next]?.focus();
+}
 </script>
 
 <template>
@@ -26,7 +52,13 @@ function activeTab(set) {
     <div v-if="node.kind === 'tabset'" class="al-tabset">
       <Teleport defer :to="headerTabs || 'body'" :disabled="!headerTabs || depth > 0">
       <!-- "ui-tabs-nav": class of the classic tab bars (Behat steps click tabs in it). -->
-      <div v-if="node.tabs.length > 1" class="al-tabs ui-tabs-nav" role="tablist">
+      <div
+        v-if="node.tabs.length > 1"
+        class="al-tabs ui-tabs-nav"
+        :class="depth === 0 && headerTabs ? 'cms-tabset-nav-primary' : 'panel'"
+        role="tablist"
+        @keydown="onTabKeydown($event, node)"
+      >
         <button
           v-for="tab in node.tabs"
           :key="tab.name"
@@ -34,9 +66,10 @@ function activeTab(set) {
           type="button"
           role="tab"
           :aria-controls="tab.id || null"
-          class="al-tab"
+          class="al-tab ui-tabs-tab nav-item"
           :class="{ 'is-active': activeTab(node) === tab.name }"
           :aria-selected="activeTab(node) === tab.name"
+          :tabindex="activeTab(node) === tab.name ? 0 : -1"
           @click="activeTabs[node.name] = tab.name"
         >{{ tab.title }}</button>
       </div>

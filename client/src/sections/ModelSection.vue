@@ -226,8 +226,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
           v-for="tab in tabs"
           :key="tab.path"
           :href="adminLink(tab.path)"
-          class="al-model-tabs__link"
-          :class="{ 'is-active': tab.current }"
+          :class="['al-model-tabs__link', `tab-${tab.path.split('/').pop()}`, { 'is-active': tab.current }]"
           :aria-current="tab.current ? 'page' : null"
           @click="go(tab.path, $event)"
         >{{ tab.title }}</a>
