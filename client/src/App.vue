@@ -48,7 +48,10 @@ function onNavigate(event) {
   window.history[replace ? 'replaceState' : 'pushState']({}, '', adminLink(clean));
   route.value = clean;
   current.value = clean.split('/')[0] || null;
-  focusContent();
+  // A replaced entry is the same view (e.g. canonical URL): keep the focus.
+  if (!replace) {
+    focusContent();
+  }
 }
 
 function go(item, event) {
@@ -118,6 +121,11 @@ onBeforeUnmount(() => {
       <a class="al-brand cms-sitename__title" :href="withLocale(boot.base)">{{ boot.siteTitle }}</a>
       <span class="al-spacer"></span>
 
+
+      <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
+      <a v-if="boot.member && boot.profile" class="al-link al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
+      <span v-else-if="boot.member" class="al-member">{{ boot.member }}</span>
+      <a v-if="boot.logout" class="al-link" :href="boot.logout">Log out</a>
       <template v-if="menuItem?.kind === 'pages'">
         <div class="al-segments al-segments--small" role="group" aria-label="Preview">
           <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>
@@ -126,10 +134,6 @@ onBeforeUnmount(() => {
           <button v-for="[device, label] in [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['mobile', 'Mobile']]" :key="device" type="button" :aria-pressed="state.device === device" :class="{ 'is-active': state.device === device }" @click="setDevice(device)">{{ label }}</button>
         </div>
       </template>
-      <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
-      <a v-if="boot.member && boot.profile" class="al-link al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
-      <span v-else-if="boot.member" class="al-member">{{ boot.member }}</span>
-      <a v-if="boot.logout" class="al-link" :href="boot.logout">Log out</a>
       <label v-if="boot.locales?.length" class="al-locale">
         <span class="al-visually-hidden">Locale</span>
         <select :value="state.locale" @change="changeLocale">
@@ -137,7 +141,8 @@ onBeforeUnmount(() => {
         </select>
       </label>
     </header>
-    <nav class="al-nav" aria-label="Main menu">
+    <!-- "cms-menu": ID of the classic menu (Behat: I should see the admin menu). -->
+    <nav id="cms-menu" class="al-nav" aria-label="Main menu">
       <ul>
         <li v-for="item in boot.menu" :key="item.code">
           <a

@@ -44,6 +44,8 @@ export const TextInput = {
       placeholder: props.field.attributes?.placeholder,
       value: props.modelValue ?? '',
       onInput: (event) => emit('update:modelValue', event.target.value),
+      // Also on change: some ways of setting a value (autofill, WebDriver clear) fire no input event.
+      onChange: (event) => emit('update:modelValue', event.target.value),
     });
   },
 };
@@ -58,6 +60,8 @@ export const TextareaInput = {
       rows: props.field.attributes?.rows || 5,
       value: props.modelValue ?? '',
       onInput: (event) => emit('update:modelValue', event.target.value),
+      // Also on change: some ways of setting a value (autofill, WebDriver clear) fire no input event.
+      onChange: (event) => emit('update:modelValue', event.target.value),
     });
   },
 };
@@ -74,6 +78,8 @@ export const HtmlSourceInput = {
         rows: 14,
         value: props.modelValue ?? '',
         onInput: (event) => emit('update:modelValue', event.target.value),
+        // Also on change: some ways of setting a value (autofill, WebDriver clear) fire no input event.
+        onChange: (event) => emit('update:modelValue', event.target.value),
       }),
       h('p', { class: 'al-hint' }, 'HTML source (no editor module registered)'),
     ]);
@@ -220,7 +226,9 @@ export const LiteralBlock = {
       }
       const url = new URL(anchor.href);
       const base = `${boot.base}/`;
-      if (url.origin === window.location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(`${base}pages`)) {
+      const segment = url.pathname.slice(base.length).split('/')[0];
+      // Only sections the light admin renders; others (files …) load normally.
+      if (url.origin === window.location.origin && url.pathname.startsWith(base) && boot.sections?.[segment] && boot.sections[segment] !== 'pages') {
         event.preventDefault();
         navigate(url.pathname.slice(base.length));
       }

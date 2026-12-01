@@ -85,7 +85,8 @@ onMounted(load);
       <div :id="headerTabsId" class="al-header-tabs cms-content-header-tabs"></div>
     </header>
 
-    <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
+    <!-- ID of the classic form error message (Behat). -->
+    <p v-if="error" :id="'Form_EditForm_error'" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
     <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit(defaultAction)">
       <fieldset class="al-form__fields">

@@ -513,8 +513,14 @@ class AdminLight extends Controller
                         'group' => $group,
                     ];
                 } elseif ($field instanceof CompositeField) {
-                    // Actions in a popover ("More options") stay together in a menu.
-                    $collect($field->getChildren(), $field instanceof PopoverField ? 'More options' : $group);
+                    // Actions in a popover or an action menu tab ("More options",
+                    // versioned records) stay together in a menu.
+                    $menu = match (true) {
+                        $field instanceof PopoverField => 'More options',
+                        $field instanceof Tab => (string) $field->Title() ?: 'More options',
+                        default => $group,
+                    };
+                    $collect($field->getChildren(), $menu);
                 }
             }
         };

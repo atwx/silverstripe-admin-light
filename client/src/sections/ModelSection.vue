@@ -234,7 +234,8 @@ watch(() => [props.path, state.locale], load, { immediate: true });
       </nav>
     </header>
 
-    <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
+    <!-- ID of the classic form error message (Behat). -->
+    <p v-if="error" :id="`${formId}_error`" class="al-alert al-alert--error" role="alert">{{ error }}</p>
     <!-- "message": the class of classic form messages (Behat: I should see a "…" message). -->
     <div v-if="message" class="message al-alert" :class="[message.type, message.type === 'good' ? 'al-alert--ok' : 'al-alert--error']" role="status" v-html="message.text"></div>
 
@@ -267,7 +268,8 @@ watch(() => [props.path, state.locale], load, { immediate: true });
       >
         <!-- Classic icons: tick while saved, save while there are changes. -->
         <span v-if="action.name === 'doSave'" class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span>
-        {{ action.title }}
+        <!-- The server says "Saved" for a clean record; with changes it is "Save". -->
+        {{ action.name === 'doSave' && dirty && action.title === 'Saved' ? 'Save' : action.title }}
       </button>
       <!-- Secondary actions ("More options": unpublish, archive …) in a menu. -->
       <div v-for="(group, title) in actionGroups" :key="title" class="al-actions__group">
