@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Wunderbaum } from 'wunderbaum';
-import { get, state } from '../api.js';
+import { get, post, showToast, state } from '../api.js';
 
 /*
  * Page tree from the sitetree-light index: the first request loads the top
@@ -12,10 +12,58 @@ const emit = defineEmits(['open', 'menu']);
 const element = ref(null);
 const failed = ref('');
 let tree = null;
+// From the tree API: may pages be moved, and which types may not be top level.
+let canOrganise = false;
+let rootDisallowed = [];
 
 async function fetchNodes(params) {
   const data = await get('/tree', params);
+  if ('canOrganise' in data) {
+    canOrganise = data.canOrganise;
+    rootDisallowed = data.hints?.Root?.disallowedChildren || [];
+  }
   return data.nodes || [];
+}
+
+/** Drop regions on a node for the dragged page (like the classic tree's checks). */
+function dropRegions(source, target) {
+  if (!canOrganise || !source) {
+    return false;
+  }
+  const regions = [];
+  // Before/after: becomes a sibling; at the top level only types allowed there.
+  if (!target.isTopLevel() || !rootDisallowed.includes(source.data.className)) {
+    regions.push('before', 'after');
+  }
+  if (target.data.canAddChildren !== false) {
+    regions.push('over');
+  }
+  return regions.length ? regions : false;
+}
+
+/** Saves a move (CMSMain::savetreenode) and refreshes the moved page's flags. */
+async function move(source, target, mode) {
+  try {
+    if (mode === 'appendChild' && target.isUnloaded()) {
+      await target.loadLazy();
+    }
+    source.moveTo(target, mode);
+    const parent = source.parent;
+    const result = await post('/move-page', {
+      ID: source.key,
+      ParentID: parent && !parent.isRootNode() ? parent.key : 0,
+      SiblingIDs: (parent?.children || [source]).map((node) => node.key),
+    });
+    showToast(result.toast, 'success');
+    const [node] = await fetchNodes({ IDs: source.key });
+    if (node) {
+      update(node);
+    }
+  } catch (e) {
+    showToast(e.message, 'error');
+    // Back to what is stored.
+    await reloadTo(Number(source.key));
+  }
 }
 
 function renderBadges(node, nodeElem) {
@@ -115,7 +163,18 @@ async function expand(id) {
   }
 }
 
-defineExpose({ select, update, reloadTo, expand });
+/** Move a page one place up or down among its siblings (keyboard alternative to drag and drop). */
+async function moveBy(id, direction) {
+  const node = tree?.findKey(String(id));
+  const target = direction < 0 ? node?.getPrevSibling() : node?.getNextSibling();
+  if (!node || !target) {
+    return;
+  }
+  await move(node, target, direction < 0 ? 'before' : 'after');
+  node.setFocus();
+}
+
+defineExpose({ select, update, reloadTo, expand, moveBy });
 
 onMounted(() => {
   tree = new Wunderbaum({
@@ -140,6 +199,18 @@ onMounted(() => {
     },
     strings: { loading: 'Loading…', loadError: 'Error loading', noData: 'No pages' },
     lazyLoad: (e) => fetchNodes({ ParentID: e.node.key }),
+    // Drag and drop moves pages (keyboard: "Move up/down" in the context menu,
+    // or the parent in the page's settings).
+    dnd: {
+      effectAllowed: 'move',
+      dropEffectDefault: 'move',
+      guessDropEffect: false,
+      preventLazyParents: false,
+      serializeClipboardData: false,
+      dragStart: (e) => canOrganise && e.node.data.canEdit !== false,
+      dragEnter: (e) => dropRegions(e.sourceNode, e.node),
+      drop: (e) => move(e.sourceNode, e.node, e.suggestedDropMode),
+    },
     render: (e) => renderBadges(e.node, e.nodeElem),
     click: (e) => {
       if (!e.node || e.info?.region === 'expander') {

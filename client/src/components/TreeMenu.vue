@@ -8,7 +8,7 @@ import { get } from '../api.js';
  * ARIA menu with submenus: arrow keys move, Right/Left open and close a
  * submenu, Escape closes and returns focus to where the menu was opened.
  */
-const emit = defineEmits(['edit', 'add', 'duplicate']);
+const emit = defineEmits(['edit', 'add', 'duplicate', 'move']);
 
 const menu = ref(null);
 const sub = ref('');
@@ -179,6 +179,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside, tru
             </li>
           </ul>
         </li>
+        <template v-if="menu.canMove">
+          <li role="none">
+            <button type="button" role="menuitem" class="al-ctxmenu__item" tabindex="-1" @mouseenter="sub = ''" @click="run('move', -1)">{{ menu.titles.up }}</button>
+          </li>
+          <li role="none">
+            <button type="button" role="menuitem" class="al-ctxmenu__item" tabindex="-1" @mouseenter="sub = ''" @click="run('move', 1)">{{ menu.titles.down }}</button>
+          </li>
+        </template>
       </ul>
     </div>
   </Teleport>

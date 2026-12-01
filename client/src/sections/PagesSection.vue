@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
         <button v-if="state.currentId || adding" type="button" class="al-btn al-btn--small" @click="backToList">← Back to list</button>
         <p v-else class="al-hint">The list of pages is shown on the right.</p>
       </div>
-      <TreeMenu ref="treeMenu" @edit="open" @add="addHere" @duplicate="duplicate" />
+      <TreeMenu ref="treeMenu" @edit="open" @add="addHere" @duplicate="duplicate" @move="(id, direction) => tree?.moveBy(id, direction)" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
       <div class="al-main">

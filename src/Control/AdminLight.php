@@ -153,6 +153,7 @@ class AdminLight extends Controller
         'apiPageSearch',
         'apiPageMenu',
         'apiDuplicatePage',
+        'apiMovePage',
     ];
 
     private static array $url_handlers = [
@@ -167,6 +168,7 @@ class AdminLight extends Controller
         'api/page-search' => 'apiPageSearch',
         'api/page-menu/$ID!' => 'apiPageMenu',
         'api/duplicate-page/$ID!' => 'apiDuplicatePage',
+        'api/move-page' => 'apiMovePage',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -312,7 +314,46 @@ class AdminLight extends Controller
         } else {
             $nodes = $builder->children((int) $request->getVar('ParentID'));
         }
-        return $this->json(['nodes' => $nodes, 'types' => $builder->types()]);
+        $data = ['nodes' => $nodes, 'types' => $builder->types()];
+        // For drag and drop: may the tree be reorganised, which types go where.
+        $cms = $this->sectionController('pages', $request);
+        if ($cms instanceof CMSMain && !$request->getVar('IDs')) {
+            $data['canOrganise'] = (bool) $cms->canOrganiseTree();
+            $data['hints'] = json_decode((string) $cms->TreeHints(), true) ?: [];
+        }
+        return $this->json($data);
+    }
+
+    /**
+     * Moves a page (drag and drop in the tree): new ParentID and the order of
+     * its new siblings (SiblingIDs[]), saved by CMSMain::savetreenode().
+     */
+    public function apiMovePage(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        if (!$request->isPOST() || !SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $cms = $this->sectionController('pages', $request);
+        if (!$cms instanceof CMSMain) {
+            return $this->json(['error' => 'No pages section'], 404);
+        }
+        try {
+            $response = $cms->savetreenode($request);
+        } catch (HTTPResponse_Exception $e) {
+            $response = $e->getResponse();
+            return $this->json(['error' => $response->getBody() ?: $response->getStatusDescription()], $response->getStatusCode());
+        } catch (ValidationException $e) {
+            return $this->json(['error' => $e->getMessage()], 400);
+        }
+        if ($response->getStatusCode() >= 400) {
+            return $this->json(['error' => $response->getStatusDescription() ?: 'The page could not be moved'], $response->getStatusCode());
+        }
+        return $this->json([
+            'toast' => rawurldecode((string) ($cms->getResponse()->getHeader('X-Status') ?? '')) ?: null,
+        ]);
     }
 
     /**
@@ -1318,12 +1359,16 @@ class AdminLight extends Controller
             'childTypes' => $childTypes,
             'canDuplicate' => (bool) $record->canCreate(null, ['Parent' => $parent]),
             'hasChildren' => $record->AllChildrenIncludingDeleted()->exists(),
+            // Keyboard alternative to drag and drop.
+            'canMove' => $cms instanceof CMSMain && $cms->canOrganiseTree() && $record->canEdit(),
             'titles' => [
                 'edit' => _t(self::class . '.EditThisPage', 'Edit this page'),
                 'add' => _t(self::class . '.AddPageHere', 'Add new page here'),
                 'duplicate' => _t(self::class . '.Duplicate', 'Duplicate'),
                 'only' => _t(self::class . '.DuplicateOnly', 'This page only'),
                 'children' => _t(self::class . '.DuplicateWithChildren', 'This page and subpages'),
+                'up' => _t(self::class . '.MoveUp', 'Move up'),
+                'down' => _t(self::class . '.MoveDown', 'Move down'),
             ],
         ]);
     }
