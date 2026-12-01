@@ -341,3 +341,15 @@ textarea.al-input { resize: vertical; }
 .al-add-page__type .form__field-description { color: var(--al-muted); font-size: 14px; }
 .al-add-page__parent { margin: 8px 0 0 26px; }
 .al-actions__info { padding: 6px 14px 8px; font-size: 13px; color: var(--al-muted); border-bottom: 1px solid var(--al-border); margin-bottom: 4px; }
+.al-page-search__slot { flex: none; max-height: 60%; overflow: auto; }
+.al-page-search__slot:has(.al-page-results) { flex: 1; max-height: none; }
+.al-page-search__panel { padding: 10px 12px; border-bottom: 1px solid var(--al-border); background: var(--al-surface-2); }
+.al-page-search__panel .al-field, .al-field--stacked { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border: 0; }
+.al-page-search__actions { display: flex; gap: 6px; margin-top: 8px; }
+.al-page-results .al-hint { padding: 8px 12px 0; margin: 0; }
+.al-page-results ul { list-style: none; margin: 0; padding: 6px 0; }
+.al-page-results a { display: grid; gap: 2px; padding: 6px 12px; color: var(--al-text); text-decoration: none; }
+.al-page-results a:hover, .al-page-results a:focus-visible { background: var(--al-surface-2); }
+.al-page-results li.is-current a { background: #e3edf8; }
+.al-page-results__title { font-weight: 600; }
+.al-page-results__meta, .al-page-results__path { font-size: 12px; color: var(--al-muted); }

@@ -144,6 +144,7 @@ class AdminLight extends Controller
         'apiGridSearch',
         'apiImport',
         'apiAddPage',
+        'apiPageSearch',
     ];
 
     private static array $url_handlers = [
@@ -155,6 +156,7 @@ class AdminLight extends Controller
         'api/grid-search' => 'apiGridSearch',
         'api/import' => 'apiImport',
         'api/add-page' => 'apiAddPage',
+        'api/page-search' => 'apiPageSearch',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -696,6 +698,56 @@ class AdminLight extends Controller
         }
         $toast = rawurldecode((string) ($resolved['controller']->getResponse()->getHeader('X-Status') ?? ''));
         return $this->json(['toast' => $toast ?: null] + $data->describe($gridField, $resolved['gridPath']));
+    }
+
+    /**
+     * Page search with CMSMain's search form and the page search context
+     * (title, page type, last edited, page status).
+     * GET without q: the form's fields. GET ?q[Search__…]=…: the matches.
+     */
+    public function apiPageSearch(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        /** @var CMSMain $cms */
+        $cms = $this->sectionController('pages', $request);
+        $form = $cms->getSearchForm();
+        $params = array_filter((array) $request->getVar('q'), fn ($v) => $v !== '' && $v !== null && $v !== []);
+        if (!$params && !$request->getVar('all')) {
+            return $this->json([
+                'generalField' => 'Search__' . $form->getSearchField(),
+                'fields' => SchemaBuilder::create()->build($form->Fields()),
+            ]);
+        }
+        // Field names without the Search__ prefix, as the search context expects them.
+        $values = [];
+        foreach ($params as $name => $value) {
+            $values[preg_replace('/^Search__/', '', (string) $name)] = $value;
+        }
+        $list = SiteTree::singleton()->getDefaultSearchContext()->getQuery($form->prepareValuesForSearchContext($values));
+        $total = $list->count();
+        $rows = [];
+        foreach ($list->limit(100) as $page) {
+            if (!$page->canView()) {
+                continue;
+            }
+            $ancestors = [];
+            foreach ($page->getAncestors()->reverse() as $ancestor) {
+                $ancestors[] = (string) ($ancestor->MenuTitle ?: $ancestor->Title);
+            }
+            $rows[] = [
+                'id' => (int) $page->ID,
+                'title' => (string) ($page->MenuTitle ?: $page->Title),
+                'type' => $page->i18n_singular_name(),
+                'path' => $ancestors,
+                'lastEdited' => $page->dbObject('LastEdited')->FormatFromSettings(),
+                'flags' => (string) $page->getStatusFlagMarkup(),
+                // Archived pages open read-only with "Restore".
+                'archived' => $page->isArchived(),
+            ];
+        }
+        return $this->json(['rows' => $rows, 'total' => $total]);
     }
 
     /**

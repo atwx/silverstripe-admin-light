@@ -5,6 +5,10 @@ import PageTree from '../components/PageTree.vue';
 import PageEditor from '../components/PageEditor.vue';
 import PreviewPane from '../components/PreviewPane.vue';
 import AddPageForm from '../components/AddPageForm.vue';
+import PageSearch from '../components/PageSearch.vue';
+
+// While search results are shown, they replace the tree.
+const searching = ref(false);
 
 const tree = ref(null);
 const editor = ref(null);
@@ -107,8 +111,11 @@ onBeforeUnmount(() => {
       <!-- Classes of the classic toolbar and button (Behat). -->
       <div class="al-tree-toolbar cms-content-toolbar">
         <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd">Add new</button>
+        <span class="al-spacer"></span>
+        <PageSearch :current-id="state.currentId" @open="open" @active="(value) => (searching = value)" />
       </div>
-      <PageTree ref="tree" @open="open" />
+      <div id="al-page-search-slot" class="al-page-search__slot"></div>
+      <PageTree v-show="!searching" ref="tree" @open="open" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
       <div class="al-main">
