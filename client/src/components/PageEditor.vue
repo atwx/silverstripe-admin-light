@@ -203,6 +203,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <h1>{{ record.title }}</h1>
         <span class="al-type">{{ record.type }}</span>
         <span v-for="flag in record.flags" :key="flag.key" class="al-badge" :class="'al-badge--' + flag.key" :title="flag.title">{{ flag.text }}</span>
+        <!-- Before the Content/Settings tabs, so these sit right above the form in the focus order. -->
+        <span class="al-editor__links">
+          <a class="al-link" :href="record.link" target="_blank" rel="noopener">View page</a>
+          <!-- With take_over_admin the classic page editor is no longer reachable. -->
+          <a v-if="!boot.takeover" class="al-link" :href="withLocale(record.classicLink)">Classic admin</a>
+        </span>
       </div>
       <div class="al-editor__switch">
         <!-- "cms-content-header-tabs": the classic Content/Settings switch (Behat). -->
@@ -223,9 +229,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             @click="switchForm(tab.name)"
           >{{ tab.title }}</button>
         </div>
-        <a class="al-link" :href="record.link" target="_blank" rel="noopener">View page</a>
-        <!-- With take_over_admin the classic page editor is no longer reachable. -->
-        <a v-if="!boot.takeover" class="al-link" :href="withLocale(record.classicLink)">Classic admin</a>
       </div>
     </header>
 

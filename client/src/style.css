@@ -164,6 +164,7 @@ a { color: var(--al-accent); }
 .al-crumbs a:hover { color: var(--al-accent); text-decoration: underline; }
 .al-editor__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
 .al-editor__title h1 { font-size: 22px; margin: 0; font-weight: 600; }
+.al-editor__links { margin-left: auto; display: inline-flex; gap: 16px; font-size: 14px; }
 .al-type { color: var(--al-muted); font-size: 13px; }
 .al-editor__switch { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .al-segments { display: inline-flex; border: 1px solid var(--al-border); border-radius: var(--al-radius); overflow: hidden; }
