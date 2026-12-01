@@ -1296,7 +1296,7 @@ class AdminLight extends Controller
             return $this->json(['error' => 'Page not found'], 404);
         }
         $childTypes = [];
-        foreach (array_keys((array) $record->allowedChildren()) as $class) {
+        foreach ((array) $record->allowedChildren() as $class) {
             if (singleton($class)->canCreate(null, ['Parent' => $record])) {
                 $childTypes[] = ['value' => $class, 'name' => singleton($class)->i18n_singular_name()];
             }
