@@ -27,6 +27,8 @@ const focused = ref(false);
 const editor = useEditor({
   content: props.modelValue || '',
   editable: !(props.field.readOnly || props.field.disabled),
+  // The field label names the editable area (it is not a form control).
+  editorProps: { attributes: { 'aria-labelledby': `${props.field.id}-label`, 'aria-multiline': 'true' } },
   extensions: [
     StarterKit.configure({
       heading: { levels: [2, 3, 4] },

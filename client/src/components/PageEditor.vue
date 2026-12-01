@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { draftChanged, get, post, pageLink, state, withLocale } from '../api.js';
+import { boot, draftChanged, get, post, pageLink, state, withLocale } from '../api.js';
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
 
@@ -128,7 +128,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           <button type="button" role="tab" :aria-selected="which === 'settings'" :class="{ 'is-active': which === 'settings' }" @click="switchForm('settings')">Settings</button>
         </div>
         <a class="al-link" :href="record.link" target="_blank" rel="noopener">View page</a>
-        <a class="al-link" :href="withLocale(record.classicLink)">Classic admin</a>
+        <!-- With take_over_admin the classic page editor is no longer reachable. -->
+        <a v-if="!boot.takeover" class="al-link" :href="withLocale(record.classicLink)">Classic admin</a>
       </div>
     </header>
 
@@ -147,7 +148,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       </template>
       <span v-else class="al-hint">Read only</span>
       <span v-if="dirty" class="al-dirty">Unsaved changes</span>
-      <span v-else-if="notice" class="al-notice" role="status">{{ notice }}</span>
+      <!-- Always rendered, so screen readers announce the message when it appears. -->
+      <span class="al-notice" role="status">{{ dirty ? '' : notice }}</span>
     </footer>
   </section>
 </template>

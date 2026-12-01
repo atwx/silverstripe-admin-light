@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace Atwx\AdminLight\Control;
 
 use Atwx\AdminLight\Forms\SchemaBuilder;
+use SilverStripe\Admin\AdminRootController;
+use SilverStripe\Admin\CMSMenu;
+use SilverStripe\Admin\LeftAndMain;
+use SilverStripe\Admin\SingleRecordAdmin;
+use SilverStripe\Core\Injector\Injector;
+use SilverStripe\Forms\FormAction;
+use SilverStripe\Forms\ListboxField;
 use Atwx\SiteTreeLight\Admin\IndexNodeBuilder;
 use Atwx\SiteTreeLight\Index\SiteTreeIndex;
 use SilverStripe\CMS\Controllers\CMSMain;
@@ -13,6 +20,7 @@ use SilverStripe\Control\Controller;
 use SilverStripe\Control\Director;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
+use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Manifest\ModuleResourceLoader;
 use SilverStripe\Forms\CompositeField;
 use SilverStripe\Forms\FieldList;
@@ -35,13 +43,38 @@ use TractorCow\Fluent\Model\Locale;
 use TractorCow\Fluent\State\FluentState;
 
 /**
- * Experimental page admin next to /admin: a Vue shell (client/dist) talking
- * to a small JSON API. Forms come from getCMSFields()/getSettingsFields()
- * as schema; validation and saving stay on the server.
+ * Admin shell: a Vue client (client/dist) talking to a small JSON API. Forms come
+ * from getCMSFields()/getSettingsFields() or a LeftAndMain's getEditForm() as
+ * schema; validation and saving stay on the server.
+ *
+ * With take_over_admin it serves /admin: the sections listed in light_sections
+ * (and the JSON API) are handled here, every other request goes to the classic
+ * admin (AdminRootController) unchanged, so sections without a light version
+ * keep working.
  */
 class AdminLight extends Controller
 {
     private static string $url_segment = 'light';
+
+    /**
+     * Serve /admin instead of /light. Also needs the Director rule
+     * 'admin' => AdminLight (see _config/takeover.yml).
+     */
+    private static bool $take_over_admin = false;
+
+    /**
+     * Sections the light admin renders, by url_segment of their LeftAndMain:
+     * "pages" (tree and page editor) or "form" (the controller's getEditForm()
+     * for one record, e.g. SingleRecordAdmin). Other menu items link to the
+     * classic admin.
+     *
+     * @var array<string, string|null>
+     */
+    private static array $light_sections = [
+        'pages' => 'pages',
+        'settings' => 'form',
+        'myprofile' => 'form',
+    ];
 
     private static string $required_permission = 'CMS_ACCESS_CMSMain';
 
@@ -77,19 +110,57 @@ class AdminLight extends Controller
         'ViewerMembers' => ['CanViewType' => 'OnlyTheseMembers'],
         'EditorGroups' => ['CanEditType' => 'OnlyTheseUsers'],
         'EditorMembers' => ['CanEditType' => 'OnlyTheseMembers'],
+        'CreateTopLevelGroups' => ['CanCreateTopLevelType' => 'OnlyTheseUsers'],
+        'CreateTopLevelMembers' => ['CanCreateTopLevelType' => 'OnlyTheseMembers'],
     ];
 
     private static array $allowed_actions = [
         'index',
         'apiTree',
         'apiRecord',
+        'apiSection',
     ];
 
     private static array $url_handlers = [
         'api/tree' => 'apiTree',
         'api/record/$ID!' => 'apiRecord',
-        'pages//$Sub/$ID' => 'index',
+        'api/section/$Segment!' => 'apiSection',
+        '$Section//$Action/$Sub/$ID' => 'index',
     ];
+
+    public function handleRequest(HTTPRequest $request): HTTPResponse
+    {
+        if (static::config()->get('take_over_admin') && !$this->isLightRequest($request)) {
+            return Injector::inst()->create(AdminRootController::class)->handleRequest($request);
+        }
+        return parent::handleRequest($request);
+    }
+
+    /**
+     * The JSON API, and page loads of light sections: /admin, /admin/pages,
+     * /admin/pages/edit/show/1, /admin/settings. Form submissions, schema and
+     * GridField requests of the classic admin go to the classic admin.
+     */
+    protected function isLightRequest(HTTPRequest $request): bool
+    {
+        $path = trim((string) $request->remaining(), '/');
+        if ($path === 'api' || str_starts_with($path, 'api/')) {
+            return true;
+        }
+        if (!$request->isGET() || $request->isAjax() || $request->getHeader('X-Pjax')) {
+            return false;
+        }
+        if ($path === '') {
+            return true;
+        }
+        $parts = explode('/', $path);
+        $kind = static::config()->get('light_sections')[$parts[0]] ?? null;
+        return match ($kind) {
+            'pages' => count($parts) === 1 || (bool) preg_match('#^pages/edit/show/\d+$#', $path),
+            'form' => count($parts) === 1,
+            default => false,
+        };
+    }
 
     protected function init(): void
     {
@@ -108,17 +179,37 @@ class AdminLight extends Controller
         }
     }
 
+    /**
+     * Language of the admin UI for <html lang> (the CMS locale of the member).
+     */
+    public function ContentLocale(): string
+    {
+        return i18n::convert_rfc1766(i18n::get_locale());
+    }
+
     public function Link($action = null): string
     {
-        return Controller::join_links('/', static::config()->get('url_segment'), $action);
+        $segment = static::config()->get('take_over_admin') ? 'admin' : static::config()->get('url_segment');
+        return Controller::join_links(Director::baseURL(), $segment, $action);
     }
 
     /**
-     * The shell page; the client handles /light/pages/edit/{ID} itself.
+     * The shell page; the client handles the section routes itself.
      */
-    public function index(): HTTPResponse|string|\SilverStripe\ORM\FieldType\DBHTMLText
+    public function index(HTTPRequest $request): HTTPResponse|string|\SilverStripe\ORM\FieldType\DBHTMLText
     {
+        $menu = $this->menu();
+        if (!$request->param('Section')) {
+            // Like the classic admin: /admin opens the first section.
+            $first = array_values(array_filter($menu, fn (array $item): bool => $item['kind'] !== 'external'))[0] ?? null;
+            if ($first) {
+                return $this->redirect($first['link']);
+            }
+        }
         $boot = [
+            'menu' => $menu,
+            'takeover' => (bool) static::config()->get('take_over_admin'),
+            'logout' => SecurityToken::inst()->addToUrl(Controller::join_links(Director::baseURL(), Security::logout_url())),
             'base' => $this->Link(),
             'api' => $this->Link('api'),
             'classicAdmin' => $this->classicLink(),
@@ -210,6 +301,153 @@ class AdminLight extends Controller
         return $this->json(['message' => $message] + $this->payload($record, $this->buildForm($record, $which), $which));
     }
 
+    /**
+     * A "form" section: the LeftAndMain's own edit form (one record, e.g. site
+     * settings). GET returns schema and actions; POST runs one of the form's
+     * actions (_action) on the controller, as a classic form submission would.
+     */
+    public function apiSection(HTTPRequest $request): HTTPResponse
+    {
+        $segment = (string) $request->param('Segment');
+        if ((static::config()->get('light_sections')[$segment] ?? null) !== 'form') {
+            return $this->json(['error' => 'Unknown section'], 404);
+        }
+        $controller = $this->sectionController($segment, $request);
+        if (!$controller || !$controller->canView()) {
+            return $this->json(['error' => 'No access to this section'], 403);
+        }
+        $form = $controller->getEditForm();
+        if (!$form instanceof Form) {
+            return $this->json(['error' => 'This section has no form'], 404);
+        }
+        if (!$request->isPOST()) {
+            return $this->json($this->sectionPayload($controller, $form));
+        }
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+
+        $action = (string) $request->postVar('_action');
+        $actions = array_filter($this->formActions($form), fn (array $a): bool => $a['name'] === $action);
+        if (!$actions || !$controller->hasMethod($action)) {
+            return $this->json(['error' => 'Unknown action'], 400);
+        }
+
+        // Fields the client renders get the submitted values, all others keep the
+        // record's values (the form was loaded from the record).
+        $submitted = array_filter((array) $request->postVar('_fields'), 'is_string');
+        $editable = [];
+        foreach ($form->Fields()->dataFields() as $name => $field) {
+            if (in_array($name, $submitted, true) && !$field->isReadonly() && !$field->isDisabled()) {
+                $editable[] = $name;
+            }
+        }
+        $form->loadDataFrom($this->submittedData($request, $form), Form::MERGE_CLEAR_MISSING | Form::MERGE_AS_SUBMITTED_VALUE, $editable);
+        $result = $form->validate();
+        if (!$result->isValid()) {
+            return $this->json(['errors' => FormSchema::singleton()->getErrors($result)] + $this->sectionPayload($controller, $form), 422);
+        }
+
+        $data = $form->getData();
+        try {
+            $response = $controller->$action($data, $form);
+        } catch (ValidationException $e) {
+            return $this->json(['errors' => FormSchema::singleton()->getErrors($e->getResult())] + $this->sectionPayload($controller, $form), 422);
+        }
+        if ($response instanceof HTTPResponse && $response->getStatusCode() >= 400) {
+            return $this->json(['error' => $response->getStatusDescription() ?: 'Action failed'], $response->getStatusCode());
+        }
+        $message = $response instanceof HTTPResponse ? rawurldecode((string) $response->getHeader('X-Status')) : '';
+
+        // Fresh form: the record (and permissions) may have changed.
+        $controller = $this->sectionController($segment, $request);
+        return $this->json(['message' => $message ?: _t(self::class . '.SAVED', 'Saved')] + $this->sectionPayload($controller, $controller->getEditForm()));
+    }
+
+    protected function sectionController(string $segment, HTTPRequest $request): ?LeftAndMain
+    {
+        foreach (AdminRootController::rules() as $pattern => $class) {
+            if (strtok($pattern, '/') === $segment) {
+                /** @var LeftAndMain $controller */
+                $controller = Injector::inst()->create($class);
+                $controller->setRequest($request);
+                // The response negotiator renders the edit form only for this header.
+                $request->addHeader('X-Pjax', 'CurrentForm');
+                return $controller;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function sectionPayload(LeftAndMain $controller, Form $form): array
+    {
+        $record = $form->getRecord();
+        return [
+            'section' => [
+                'title' => $controller->SectionTitle() ?: $controller->getTitle(),
+                'recordTitle' => $record?->getTitle(),
+                'classicLink' => Controller::join_links(Director::baseURL(), $controller->Link()),
+            ],
+            'actions' => $this->formActions($form),
+            'fields' => $this->schema($form),
+        ];
+    }
+
+    /**
+     * Buttons of a form (FormActions, also inside composite fields such as the
+     * "more options" group), without the unsaved-changes indicator.
+     *
+     * @return list<array{name: string, title: string, primary: bool, disabled: bool}>
+     */
+    protected function formActions(Form $form): array
+    {
+        $actions = [];
+        foreach ($form->Actions()->flattenFields() as $field) {
+            if (!$field instanceof FormAction || $field->isReadonly()) {
+                continue;
+            }
+            $actions[] = [
+                'name' => (string) $field->actionName(),
+                'title' => (string) $field->Title(),
+                'primary' => str_contains((string) $field->extraClass(), 'btn-primary'),
+                'disabled' => (bool) $field->isDisabled(),
+            ];
+        }
+        return $actions;
+    }
+
+    /**
+     * The classic admin's menu, with the kind of each section: "pages" and
+     * "form" are rendered here, "external" items link to the classic admin.
+     *
+     * @return list<array{code: string, title: string, link: string, icon: ?string, kind: string, segment: ?string}>
+     */
+    protected function menu(): array
+    {
+        $sections = static::config()->get('light_sections');
+        $items = [];
+        foreach (CMSMenu::get_viewable_menu_items() as $code => $item) {
+            $segment = $item->controller ? Config::forClass($item->controller)->get('url_segment') : null;
+            $kind = $segment && isset($sections[$segment]) ? $sections[$segment] : 'external';
+            if ($kind === 'form' && !is_a($item->controller, SingleRecordAdmin::class, true)) {
+                $kind = 'external';
+            }
+            $classic = Controller::join_links(Director::baseURL(), $item->url);
+            $items[] = [
+                'code' => (string) $code,
+                'title' => (string) $item->title,
+                'link' => $kind === 'external' ? $classic : $this->Link($segment),
+                'icon' => $item->iconClass ?: null,
+                'kind' => $kind,
+                'segment' => $segment,
+            ];
+        }
+        return $items;
+    }
+
     protected function buildForm(SiteTree $record, string $which): Form
     {
         $fields = $which === 'settings' ? $record->getSettingsFields() : $record->getCMSFields();
@@ -256,6 +494,26 @@ class AdminLight extends Controller
     }
 
     /**
+     * The POST data in the format the form fields expect. The combobox posts
+     * {value, label} items; ListboxField only takes plain values (or "Value" keys).
+     *
+     * @return array<string, mixed>
+     */
+    private function submittedData(HTTPRequest $request, Form $form): array
+    {
+        $data = $request->postVars();
+        foreach ($form->Fields()->dataFields() as $name => $field) {
+            if ($field instanceof ListboxField && isset($data[$name]) && is_array($data[$name])) {
+                $data[$name] = array_values(array_filter(
+                    array_map(fn ($item) => is_array($item) ? ($item['value'] ?? null) : $item, $data[$name]),
+                    fn ($value) => $value !== null && $value !== ''
+                ));
+            }
+        }
+        return $data;
+    }
+
+    /**
      * Save the fields the client submitted (_fields[]) into a record.
      * Fields the client does not render keep their stored values.
      *
@@ -271,7 +529,7 @@ class AdminLight extends Controller
                 $editable[] = $name;
             }
         }
-        $form->loadDataFrom($request->postVars(), Form::MERGE_CLEAR_MISSING | Form::MERGE_AS_SUBMITTED_VALUE, $editable);
+        $form->loadDataFrom($this->submittedData($request, $form), Form::MERGE_CLEAR_MISSING | Form::MERGE_AS_SUBMITTED_VALUE, $editable);
         if ($prepare) {
             $prepare($form, $editable);
         }

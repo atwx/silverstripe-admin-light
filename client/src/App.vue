@@ -1,37 +1,41 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { boot, pageLink, state, withLocale, writePref } from './api.js';
-import PageTree from './components/PageTree.vue';
-import PageEditor from './components/PageEditor.vue';
-import PreviewPane from './components/PreviewPane.vue';
+import PagesSection from './sections/PagesSection.vue';
+import FormSection from './sections/FormSection.vue';
 
-const tree = ref(null);
-const editor = ref(null);
+const section = ref(null);
+const current = ref(fromLocation());
 
+const menuItem = computed(() => boot.menu?.find((item) => item.segment === current.value && item.kind !== 'external') || null);
+
+/** Section segment from the URL: /admin/settings → "settings". */
 function fromLocation() {
-  const match = window.location.pathname.match(/\/pages\/edit\/(\d+)/);
   const locale = new URLSearchParams(window.location.search).get('l');
   if (locale && boot.locales?.some((item) => item.code === locale)) {
     state.locale = locale;
   }
-  return match ? Number(match[1]) : null;
+  const rest = window.location.pathname.slice(boot.base.length).replace(/^\/+/, '');
+  return rest.split('/')[0] || null;
 }
 
 function confirmLeave() {
-  return !editor.value?.dirty || window.confirm('Discard unsaved changes?');
+  return !section.value?.dirty || window.confirm('Discard unsaved changes?');
 }
 
-function open(id) {
-  if (id === state.currentId) {
+function go(item, event) {
+  if (item.kind === 'external' || event.metaKey || event.ctrlKey || event.shiftKey) {
     return;
   }
-  if (!confirmLeave()) {
-    tree.value?.select(state.currentId);
+  event.preventDefault();
+  if (item.segment === current.value || !confirmLeave()) {
     return;
   }
-  state.currentId = id;
-  window.history.pushState({ id }, '', pageLink(id));
-  tree.value?.select(id);
+  state.currentId = null;
+  current.value = item.segment;
+  window.history.pushState({}, '', withLocale(item.link));
+  // Move focus to the new content like a page load would (screen readers, keyboard).
+  requestAnimationFrame(() => document.getElementById('al-content')?.focus());
 }
 
 function changeLocale(event) {
@@ -40,7 +44,8 @@ function changeLocale(event) {
     return;
   }
   state.locale = event.target.value;
-  window.history.replaceState({ id: state.currentId }, '', state.currentId ? pageLink(state.currentId) : `${boot.base}?l=${state.locale}`);
+  const url = state.currentId ? pageLink(state.currentId) : withLocale(window.location.pathname);
+  window.history.replaceState(window.history.state, '', url);
 }
 
 function setPreview(mode) {
@@ -54,56 +59,31 @@ function setDevice(device) {
 }
 
 function onPopState() {
-  state.currentId = fromLocation();
-  tree.value?.select(state.currentId);
-}
-
-function onOpenPage(event) {
-  const { id, locale, block } = event.detail;
-  const switchLocale = !!locale && locale !== state.locale;
-  if ((switchLocale || id !== state.currentId) && !confirmLeave()) {
-    return;
-  }
-  if (switchLocale) {
-    state.locale = locale;
-  }
-  if (id !== state.currentId) {
-    state.currentId = id;
-    window.history.pushState({ id }, '', pageLink(id));
-    tree.value?.select(id);
-  } else if (switchLocale) {
-    window.history.replaceState({ id }, '', pageLink(id));
-  }
-  if (block) {
-    // Same signal as a click in the preview: the block opens once it is rendered.
-    state.blockFromPreview = { id: block, at: Date.now() };
-  }
+  current.value = fromLocation();
 }
 
 function onBeforeUnload(event) {
-  if (editor.value?.dirty) {
+  if (section.value?.dirty) {
     event.preventDefault();
   }
 }
 
-state.currentId = fromLocation();
 onMounted(() => {
   window.addEventListener('popstate', onPopState);
   window.addEventListener('beforeunload', onBeforeUnload);
-  window.addEventListener('admin-light:open', onOpenPage);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('popstate', onPopState);
   window.removeEventListener('beforeunload', onBeforeUnload);
-  window.removeEventListener('admin-light:open', onOpenPage);
 });
 </script>
 
 <template>
-  <div class="al-app">
+  <!-- "cms": the class Silverstripe's Behat steps look for ("I should see the CMS"). -->
+  <div class="al-app cms">
+    <a class="al-skip" href="#al-content">Skip to main content</a>
     <header class="al-topbar">
       <strong class="al-brand">{{ boot.siteTitle }}</strong>
-      <span class="al-brand__sub">Admin Light</span>
       <span class="al-spacer"></span>
       <label v-if="boot.locales?.length" class="al-locale">
         <span class="al-visually-hidden">Locale</span>
@@ -111,24 +91,38 @@ onBeforeUnmount(() => {
           <option v-for="locale in boot.locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
         </select>
       </label>
-      <div class="al-segments al-segments--small" role="group" aria-label="Preview">
-        <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>
-      </div>
-      <div v-if="state.preview !== 'off'" class="al-segments al-segments--small" role="group" aria-label="Device width">
-        <button v-for="[device, label] in [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['mobile', 'Mobile']]" :key="device" type="button" :aria-pressed="state.device === device" :class="{ 'is-active': state.device === device }" @click="setDevice(device)">{{ label }}</button>
-      </div>
-      <a class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
+      <template v-if="menuItem?.kind === 'pages'">
+        <div class="al-segments al-segments--small" role="group" aria-label="Preview">
+          <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>
+        </div>
+        <div v-if="state.preview !== 'off'" class="al-segments al-segments--small" role="group" aria-label="Device width">
+          <button v-for="[device, label] in [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['mobile', 'Mobile']]" :key="device" type="button" :aria-pressed="state.device === device" :class="{ 'is-active': state.device === device }" @click="setDevice(device)">{{ label }}</button>
+        </div>
+      </template>
+      <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
       <span v-if="boot.member" class="al-member">{{ boot.member }}</span>
+      <a v-if="boot.logout" class="al-link" :href="boot.logout">Log out</a>
     </header>
-    <aside class="al-sidebar" aria-label="Pages">
-      <PageTree ref="tree" @open="open" />
-    </aside>
-    <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
-      <main class="al-main">
-        <PageEditor v-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
-        <p v-else class="al-empty">Select a page in the tree.</p>
-      </main>
-      <PreviewPane v-if="state.currentId && state.preview !== 'off' && state.previewUrl" />
-    </div>
+    <nav class="al-nav" aria-label="Main menu">
+      <ul>
+        <li v-for="item in boot.menu" :key="item.code">
+          <a
+            :href="withLocale(item.link)"
+            class="al-nav__link"
+            :class="{ 'is-active': item.segment === current && item.kind !== 'external' }"
+            :aria-current="item.segment === current && item.kind !== 'external' ? 'page' : null"
+            @click="go(item, $event)"
+          >
+            <span class="al-nav__icon" :class="item.icon" aria-hidden="true"></span>
+            <span class="al-nav__title">{{ item.title }}</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <main id="al-content" class="al-content" tabindex="-1">
+      <PagesSection v-if="menuItem?.kind === 'pages'" ref="section" />
+      <FormSection v-else-if="menuItem?.kind === 'form'" :key="menuItem.segment" ref="section" :segment="menuItem.segment" />
+      <p v-else class="al-empty">This section is not available.</p>
+    </main>
   </div>
 </template>

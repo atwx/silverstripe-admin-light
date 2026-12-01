@@ -11,6 +11,7 @@ use SilverStripe\Forms\FieldGroup;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\FormField;
 use SilverStripe\Forms\HiddenField;
+use SilverStripe\Forms\ListboxField;
 use SilverStripe\Forms\Tab;
 use SilverStripe\Forms\TabSet;
 use SilverStripe\Forms\TreeDropdownField;
@@ -144,6 +145,13 @@ class SchemaBuilder
             $node['showIf'] = array_map(fn ($values): array => array_map('strval', (array) $values), $this->showIf[$field->getName()]);
         }
 
+        // ListboxField uses the combobox of the searchable dropdowns: same value
+        // format ({value, label} items) and inline options.
+        if ($field instanceof ListboxField) {
+            $node['options'] = array_map(fn (array $o): array => ['value' => $o['value'], 'label' => $o['title'], 'disabled' => $o['disabled'] ?? false], $state['source'] ?? []);
+            $node['value'] = array_map(fn (array $o): array => ['value' => $o['Value'], 'label' => $o['Title']], (array) ($state['value'] ?? []));
+            $node['lazyLoad'] = false;
+        }
         if ($field instanceof TreeDropdownField) {
             $node['data'] = array_merge($node['data'] ?? [], $this->treeData($field));
         }

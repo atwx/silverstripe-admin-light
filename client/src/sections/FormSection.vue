@@ -1,0 +1,104 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue';
+import { get, post, state } from '../api.js';
+import { provideFormState, useFormState } from '../form-state.js';
+import FieldNodes from '../components/FieldNodes.vue';
+
+/**
+ * A section that edits one record through its LeftAndMain's edit form
+ * (site settings, my profile). Actions are the form's own buttons and run
+ * on the server like a classic form submission.
+ */
+const props = defineProps({ segment: { type: String, required: true } });
+
+const payload = ref(null);
+const loading = ref(false);
+const busy = ref('');
+const error = ref('');
+const notice = ref('');
+const loadKey = ref(0);
+const form = useFormState();
+provideFormState(form);
+
+const dirty = computed(() => form.dirty.value);
+defineExpose({ dirty });
+
+function apply(data) {
+  payload.value = data;
+  form.apply(data);
+  error.value = form.generalError.value;
+}
+
+async function load() {
+  loading.value = true;
+  error.value = '';
+  notice.value = '';
+  try {
+    apply(await get(`/section/${props.segment}`));
+    loadKey.value++;
+  } catch (e) {
+    payload.value = null;
+    error.value = e.message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function submit(action) {
+  if (busy.value || !action) {
+    return;
+  }
+  busy.value = action;
+  notice.value = '';
+  error.value = '';
+  try {
+    const data = await post(`/section/${props.segment}`, form.payload({ _action: action }));
+    apply(data);
+    if (!data.errors) {
+      notice.value = data.message || '';
+    }
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = '';
+  }
+}
+
+const defaultAction = computed(() => (payload.value?.actions || []).find((a) => a.primary && !a.disabled)?.name
+  || payload.value?.actions?.[0]?.name);
+
+watch(() => [props.segment, state.locale], load);
+onMounted(load);
+</script>
+
+<template>
+  <section class="al-editor al-section-form" :aria-busy="loading">
+    <header v-if="payload" class="al-editor__header">
+      <div class="al-editor__title">
+        <h1>{{ payload.section.title }}</h1>
+      </div>
+    </header>
+
+    <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
+
+    <form v-if="payload" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading }" novalidate @submit.prevent="submit(defaultAction)">
+      <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+    </form>
+    <p v-else-if="loading" class="al-empty">Loading…</p>
+
+    <footer v-if="payload" class="al-actions">
+      <button
+        v-for="action in payload.actions"
+        :key="action.name"
+        type="button"
+        class="al-btn"
+        :class="{ 'al-btn--primary': action.primary }"
+        :disabled="!!busy || action.disabled"
+        @click="submit(action.name)"
+      >{{ action.title }}</button>
+      <span v-if="dirty" class="al-dirty">Unsaved changes</span>
+      <!-- Always rendered, so screen readers announce the message when it appears. -->
+      <span class="al-notice" role="status">{{ dirty ? '' : notice }}</span>
+    </footer>
+  </section>
+</template>

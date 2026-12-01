@@ -23,7 +23,7 @@ const model = computed({
 <template>
   <template v-if="component && visible">
     <div v-if="withHolder" class="al-field" :class="[field.extraClass, { 'has-error': message }]">
-      <label v-if="field.title" class="al-label" :for="field.id">
+      <label v-if="field.title" :id="field.id + '-label'" class="al-label" :for="field.id">
         <span v-html="htmlOf(field.title)"></span><span v-if="field.required" class="al-required" aria-hidden="true"> *</span>
       </label>
       <div class="al-control">

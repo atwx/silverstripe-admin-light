@@ -29,6 +29,9 @@ const inputAttrs = (props) => ({
 
 const options = (field) => (field.source || []).filter((option) => option && option.value !== undefined);
 
+/** Option IDs like Silverstripe's OptionsetField/CheckboxSetField: Form_EditForm_CanViewType_LoggedInUsers */
+const optionId = (field, value) => `${field.id}_${String(value).replace(/[^a-zA-Z0-9]/g, '')}`;
+
 export const TextInput = {
   ...common,
   name: 'TextInput',
@@ -128,9 +131,10 @@ export const OptionsetInput = {
   ...common,
   name: 'OptionsetInput',
   setup(props, { emit }) {
-    return () => h('div', { class: 'al-choices', role: 'radiogroup', id: props.field.id }, options(props.field).map((option) =>
-      h('label', { class: 'al-check' }, [
+    return () => h('div', { class: 'al-choices', role: 'radiogroup', id: props.field.id, 'aria-labelledby': `${props.field.id}-label` }, options(props.field).map((option) =>
+      h('label', { class: 'al-check', for: optionId(props.field, option.value) }, [
         h('input', {
+          id: optionId(props.field, option.value),
           type: 'radio',
           name: props.field.name,
           value: String(option.value),
@@ -148,9 +152,10 @@ export const CheckboxSetInput = {
   name: 'CheckboxSetInput',
   setup(props, { emit }) {
     const selected = () => (Array.isArray(props.modelValue) ? props.modelValue : (props.modelValue ? [props.modelValue] : [])).map(String);
-    return () => h('div', { class: 'al-choices', id: props.field.id }, options(props.field).map((option) =>
-      h('label', { class: 'al-check' }, [
+    return () => h('div', { class: 'al-choices', role: 'group', id: props.field.id, 'aria-labelledby': `${props.field.id}-label` }, options(props.field).map((option) =>
+      h('label', { class: 'al-check', for: optionId(props.field, option.value) }, [
         h('input', {
+          id: optionId(props.field, option.value),
           type: 'checkbox',
           value: String(option.value),
           disabled: option.disabled || props.field.disabled,

@@ -1,7 +1,36 @@
 # atwx/silverstripe-admin-light
 
-**Experiment:** a lean page admin for Silverstripe CMS 6 at `/light/pages`, next to the
-classic `/admin`. Not feature complete.
+A lean admin for Silverstripe CMS 6. It serves `/admin` and renders the sections it
+supports itself; every other section, and every request of the classic UI, is passed on
+to the classic admin unchanged. Not feature complete yet.
+
+## Sections and the classic admin
+
+`_config/takeover.yml` maps `/admin` to `AdminLight` (`take_over_admin: true`). The menu is
+the classic one (`CMSMenu`, with permissions); `light_sections` says which sections are
+rendered here:
+
+```yaml
+Atwx\AdminLight\Control\AdminLight:
+  light_sections:
+    pages: pages        # page tree and editor
+    settings: form      # the LeftAndMain's getEditForm() for one record
+    myprofile: form
+```
+
+- **pages**: `/admin/pages`, `/admin/pages/edit/show/{ID}` (same URLs as the classic admin).
+- **form**: any `SingleRecordAdmin` (site settings, my profile). The section's own
+  controller builds the form; its actions (`save` …) run on that controller like a classic
+  form submission, with the values of the fields the light admin renders.
+- Everything else (security, reports, model admins, campaigns …) links to the classic admin,
+  which keeps working at the same URLs. So do form submissions, schema, GridField and
+  field requests of the classic UI (e.g. a searchable dropdown's `…/field/X/search`).
+
+To keep the classic admin at `/admin`, set `take_over_admin: false` and the Director rule
+`admin` back to `SilverStripe\Admin\AdminRootController`; the light admin is then at `/light`.
+
+The functional spec is Silverstripe's own Behat suite, run against both admins (see
+`tests/behat/README.md` in the demo project).
 
 - Vue 3 shell (tree, form renderer, routing), about 30 KB of JavaScript of its own.
 - Page tree from the `atwx/silverstripe-sitetree-light` index (JSON, level by level).
@@ -67,6 +96,7 @@ index) for `TreeDropdownField`, with a plain select for non-page sources (groups
 | any other `GridField` | `grid-table.js` | read-only table of its data columns (e.g. dependent pages, Fluent's locales); pages open in the light admin |
 | `UploadField` (single) | `image-field.js` | choose from recent images (search) or upload |
 | `LinkField` | `link-field.js` | page / URL / e-mail / phone in a modal; saved right away like the React field |
+| `SearchableDropdownField`, `SearchableMultiDropdownField`, `ListboxField` | `searchable-dropdown.js` | ARIA combobox; lazy loaded fields search through the field's own `search` endpoint, ListboxField options come inline
 | `ElementalAreaField` | `elemental-area.js` | block editor |
 
 Server side these are `SchemaBuilder` extensions (`customFieldSchema`, `updateFieldSchema`)

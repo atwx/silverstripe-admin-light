@@ -1,0 +1,9 @@
+.al-search-dd { position: relative; }
+.al-search-dd__chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; }
+.al-search-dd__chip { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 12px; background: var(--al-surface-2); }
+.al-search-dd__chip button, .al-search-dd__clear { border: 0; background: none; cursor: pointer; color: var(--al-muted); padding: 0 4px; font-size: 16px; line-height: 1; }
+.al-search-dd__control { display: flex; align-items: center; gap: 4px; }
+.al-search-dd__list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 260px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: var(--al-surface); border: 1px solid var(--al-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); }
+.al-search-dd__option { padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.al-search-dd__option.is-active, .al-search-dd__option:hover { background: var(--al-surface-2); }
+.al-search-dd__empty { padding: 6px 8px; color: var(--al-muted); }

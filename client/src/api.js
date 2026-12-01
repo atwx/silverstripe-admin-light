@@ -50,6 +50,21 @@ function url(path, params = {}) {
   return target;
 }
 
+// Requests in flight. window.__ajaxStatus is what Silverstripe's Behat steps wait
+// for (they hook it into jQuery in the classic admin).
+let pending = 0;
+window.__ajaxStatus = () => (pending > 0 ? 'waiting' : 'no ajax');
+
+async function track(request) {
+  pending++;
+  try {
+    return await request;
+  } finally {
+    // Let Vue render the response before the request counts as done.
+    setTimeout(() => { pending--; }, 0);
+  }
+}
+
 async function handle(response) {
   const data = await response.json().catch(() => ({ error: `${response.status} ${response.statusText}` }));
   // 422: validation errors come with the form payload.
@@ -61,11 +76,10 @@ async function handle(response) {
 
 /** GET a JSON API endpoint below /light/api. */
 export async function get(path, params) {
-  const response = await fetch(url(path, params), {
+  return track(fetch(url(path, params), {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
-  });
-  return handle(response);
+  }).then(handle));
 }
 
 /** POST form-encoded values (Silverstripe forms parse them natively). */
@@ -75,25 +89,23 @@ export async function post(path, values, params) {
   for (const [name, value] of Object.entries(values)) {
     appendValue(body, name, value);
   }
-  const response = await fetch(url(path, params), {
+  return track(fetch(url(path, params), {
     method: 'POST',
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
     body,
-  });
-  return handle(response);
+  }).then(handle));
 }
 
 /** POST multipart form data (file uploads). */
 export async function upload(path, formData, params) {
   formData.append('SecurityID', boot.securityID);
-  const response = await fetch(url(path, params), {
+  return track(fetch(url(path, params), {
     method: 'POST',
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
     body: formData,
-  });
-  return handle(response);
+  }).then(handle));
 }
 
 function appendValue(body, name, value) {
@@ -186,7 +198,7 @@ export function mapAdminLink(href) {
 
 /** Client-side link inside the light admin, keeping the locale. */
 export function pageLink(id) {
-  const target = new URL(`${boot.base}/pages/edit/${id}`, window.location.origin);
+  const target = new URL(`${boot.base}/pages/edit/show/${id}`, window.location.origin);
   if (state.locale) {
     target.searchParams.set('l', state.locale);
   }

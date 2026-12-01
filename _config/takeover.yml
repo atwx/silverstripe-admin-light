@@ -1,0 +1,16 @@
+---
+Name: adminlight-takeover
+After:
+  - '#adminroutes'
+  - '#adminlight-routes'
+---
+# admin-light serves /admin. Sections it does not render (light_sections) and
+# all requests of the classic UI (form submissions, schema, GridField) are passed
+# on to the classic admin (AdminRootController) unchanged.
+# To keep the classic admin at /admin, set take_over_admin: false and the rule
+# back to SilverStripe\Admin\AdminRootController (see tests/behat/targets/classic.yml).
+SilverStripe\Control\Director:
+  rules:
+    'admin': 'Atwx\AdminLight\Control\AdminLight'
+Atwx\AdminLight\Control\AdminLight:
+  take_over_admin: true

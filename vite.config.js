@@ -30,6 +30,7 @@ export default defineConfig({
         'fields/grid-table': 'client/src/fields/grid-table.js',
         'fields/image-field': 'client/src/fields/image-field.js',
         'fields/link-field': 'client/src/fields/link-field.js',
+        'fields/searchable-dropdown': 'client/src/fields/searchable-dropdown.js',
       },
       formats: ['es'],
       cssFileName: 'admin-light',
