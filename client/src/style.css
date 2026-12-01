@@ -353,3 +353,7 @@ textarea.al-input { resize: vertical; }
 .al-page-results li.is-current a { background: #e3edf8; }
 .al-page-results__title { font-weight: 600; }
 .al-page-results__meta, .al-page-results__path { font-size: 12px; color: var(--al-muted); }
+.al-urlsegment { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.al-urlsegment__url { overflow-wrap: anywhere; }
+.al-urlsegment__prefix { color: var(--al-muted); }
+.al-urlsegment__input { flex: 1; min-width: 12rem; }

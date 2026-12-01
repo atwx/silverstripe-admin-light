@@ -220,6 +220,14 @@ class SchemaBuilder
             }
             $node['value'] = $value ?: null;
         }
+        // URL segment: shown as the page URL, edited behind "Edit".
+        if (is_a($field, 'SilverStripe\\CMS\\Forms\\SiteTreeURLSegmentField')) {
+            $node['data'] = array_merge($node['data'] ?? [], [
+                'prefix' => (string) $field->getURLPrefix(),
+                'suffix' => (string) $field->getURLSuffix(),
+                'help' => (string) $field->getHelpText(),
+            ]);
+        }
         // ListboxField uses the combobox of the searchable dropdowns: same value
         // format ({value, label} items) and inline options.
         if ($field instanceof ListboxField) {

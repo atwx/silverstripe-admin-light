@@ -420,3 +420,58 @@ export const PermissionCheckboxes = {
     };
   },
 };
+
+/**
+ * SiteTreeURLSegmentField: the page URL with an "Edit" button; editing shows
+ * the segment input with OK and Cancel (the value changes on OK).
+ */
+export const URLSegmentInput = {
+  ...common,
+  name: 'URLSegmentInput',
+  data() {
+    return { editing: false, draft: '' };
+  },
+  methods: {
+    start() {
+      this.draft = this.modelValue ?? '';
+      this.editing = true;
+      this.$nextTick(() => document.getElementById(this.field.id)?.focus());
+    },
+    confirm() {
+      this.$emit('update:modelValue', this.draft.trim());
+      this.editing = false;
+    },
+  },
+  render() {
+    const field = this.field;
+    const data = field.data || {};
+    const url = `${data.prefix || ''}${this.modelValue ?? ''}${data.suffix || ''}`;
+    if (!this.editing) {
+      return h('div', { class: 'al-urlsegment' }, [
+        h('a', { href: url, target: '_blank', rel: 'noopener', class: 'al-urlsegment__url' }, url),
+        field.readOnly || field.disabled ? null : h('button', { type: 'button', class: 'al-btn al-btn--small', 'aria-label': 'Edit URL segment', onClick: this.start }, 'Edit'),
+      ]);
+    }
+    return h('div', { class: 'al-urlsegment' }, [
+      h('span', { class: 'al-urlsegment__prefix' }, data.prefix || ''),
+      h('input', {
+        ...inputAttrs(this),
+        class: 'al-input al-urlsegment__input',
+        value: this.draft,
+        onInput: (event) => { this.draft = event.target.value; },
+        onChange: (event) => { this.draft = event.target.value; },
+        onKeydown: (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            this.confirm();
+          } else if (event.key === 'Escape') {
+            this.editing = false;
+          }
+        },
+      }),
+      h('button', { type: 'button', class: 'al-btn al-btn--small al-btn--primary', onClick: this.confirm }, 'OK'),
+      h('button', { type: 'button', class: 'al-btn al-btn--small', onClick: () => { this.editing = false; } }, 'Cancel'),
+      data.help ? h('p', { class: 'al-hint' }, data.help) : null,
+    ]);
+  },
+};
