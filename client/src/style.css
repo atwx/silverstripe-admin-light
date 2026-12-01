@@ -338,3 +338,4 @@ textarea.al-input { resize: vertical; }
 .al-add-page__type .title { font-weight: 600; }
 .al-add-page__type .form__field-description { color: var(--al-muted); font-size: 14px; }
 .al-add-page__parent { margin: 8px 0 0 26px; }
+.al-actions__info { padding: 6px 14px 8px; font-size: 13px; color: var(--al-muted); border-bottom: 1px solid var(--al-border); margin-bottom: 4px; }

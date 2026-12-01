@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { boot, draftChanged, get, post, pageLink, state, withLocale } from '../api.js';
+import { boot, draftChanged, get, post, pageLink, showToast, state, withLocale } from '../api.js';
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
@@ -50,6 +50,59 @@ async function load() {
     error.value = e.message;
   } finally {
     loading.value = false;
+  }
+}
+
+// Confirmations of the classic page actions.
+const CONFIRM = {
+  unpublish: 'Are you sure you want to remove your page from the published site?\n\nThis page will remain on the draft site.',
+  archive: 'Are you sure you want to archive this page and all of its children pages?\n\nThis page and all of its children pages will be unpublished and sent to the archive.',
+  restore: 'Are you sure you want to restore this page from archive?',
+  rollback: 'Are you sure you want to roll back to this version?',
+};
+const mainActions = computed(() => (payload.value?.actions || []).filter((a) => !a.group));
+const moreActions = computed(() => (payload.value?.actions || []).filter((a) => a.group));
+const moreOpen = ref(false);
+
+/** "Saved"/"Published" describe a clean page; with changes they become verbs. */
+function actionLabel(action) {
+  if (dirty.value && action.title === 'Saved') {
+    return 'Save';
+  }
+  if (dirty.value && action.title === 'Published') {
+    return 'Publish';
+  }
+  return action.title;
+}
+
+async function runAction(action) {
+  moreOpen.value = false;
+  if (action === 'save' || action === 'publish') {
+    submit(action);
+    return;
+  }
+  const confirmKey = Object.keys(CONFIRM).find((key) => action === key || action.startsWith(key));
+  if (confirmKey && !window.confirm(CONFIRM[confirmKey])) {
+    return;
+  }
+  busy.value = action;
+  error.value = '';
+  try {
+    const data = await post(`/record/${props.id}`, { _action: action, form: which.value });
+    showToast(data.toast, 'success');
+    if (data.deleted) {
+      payload.value = null;
+      emit('saved', null);
+      return;
+    }
+    apply(data);
+    loadKey.value++;
+    draftChanged();
+    emit('saved', data.node);
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = '';
   }
 }
 
@@ -142,13 +195,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     </form>
     <p v-else-if="loading" class="al-empty">Loading…</p>
 
-    <footer v-if="record" class="al-actions">
-      <template v-if="record.canEdit">
-        <button type="button" class="al-btn" :disabled="!!busy" @click="submit('save')">{{ busy === 'save' ? 'Saving…' : 'Save' }}</button>
-        <button v-if="record.canPublish" type="button" class="al-btn al-btn--primary" :disabled="!!busy" @click="submit('publish')">{{ busy === 'publish' ? 'Publishing…' : 'Publish' }}</button>
-        <button v-if="record.canUnpublish" type="button" class="al-btn al-btn--quiet" :disabled="!!busy" @click="submit('unpublish')">Unpublish</button>
-      </template>
-      <span v-else class="al-hint">Read only</span>
+    <footer v-if="record" class="al-actions btn-toolbar">
+      <button
+        v-for="action in mainActions"
+        :id="`Form_EditForm_action_${action.name}`"
+        :key="action.name"
+        type="button"
+        class="al-btn"
+        :class="{ 'al-btn--primary': action.primary }"
+        :disabled="!!busy || action.disabled"
+        :readonly="action.readonly || null"
+        @click="runAction(action.name)"
+      >{{ busy === action.name ? `${actionLabel(action)}…` : actionLabel(action) }}</button>
+      <div v-if="moreActions.length || payload.moreInfo" class="al-actions__group">
+        <button type="button" class="al-btn" title="More options" aria-haspopup="true" :aria-expanded="moreOpen" aria-controls="ActionMenus_MoreOptions" @click="moreOpen = !moreOpen">More options</button>
+        <!-- ID of the classic menu (Behat); notes such as the publish state first. -->
+        <div v-show="moreOpen" id="ActionMenus_MoreOptions" class="al-actions__menu">
+          <div v-if="payload.moreInfo" class="al-actions__info" v-html="payload.moreInfo"></div>
+          <button
+            v-for="action in moreActions"
+            :id="`Form_EditForm_action_${action.name}`"
+            :key="action.name"
+            type="button"
+            class="al-actions__menuitem"
+            :disabled="!!busy || action.disabled"
+            @click="runAction(action.name)"
+          >{{ action.title }}</button>
+        </div>
+      </div>
+      <span v-if="!record.canEdit" class="al-hint">Read only</span>
       <UnsavedNotice :dirty="dirty" />
       <!-- Always rendered, so screen readers announce the message when it appears. -->
       <span class="al-notice" role="status">{{ dirty ? '' : notice }}</span>

@@ -308,7 +308,7 @@ class AdminLight extends Controller
         if (!Permission::check(static::config()->get('required_permission'))) {
             return $this->json(['error' => 'No access to pages'], 403);
         }
-        $record = SiteTree::get()->byID((int) $request->param('ID'));
+        $record = $this->findPage((int) $request->param('ID'));
         if (!$record || !$record->canView()) {
             return $this->json(['error' => 'Page not found'], 404);
         }
@@ -321,6 +321,11 @@ class AdminLight extends Controller
             return $this->json(['error' => 'Session expired, please reload'], 400);
         }
         $action = (string) $request->postVar('_action');
+        // Other record actions (archive, restore, unpublish, rollback …) run on
+        // CMSMain like a classic form submission.
+        if (!in_array($action, ['save', 'publish'], true)) {
+            return $this->runPageAction($request, $record, $action, $which);
+        }
         if (!$record->canEdit()) {
             return $this->json(['error' => 'No permission to edit this page'], 403);
         }
@@ -347,7 +352,7 @@ class AdminLight extends Controller
             return $this->json(['errors' => FormSchema::singleton()->getErrors($result)] + $this->payload($record, $form, $which), 422);
         }
 
-        $record = SiteTree::get()->byID($record->ID);
+        $record = $this->findPage((int) $record->ID);
         $message = match ($action) {
             'publish' => _t(self::class . '.PUBLISHED', 'Published'),
             'unpublish' => _t(self::class . '.UNPUBLISHED', 'Unpublished'),
@@ -1187,6 +1192,74 @@ class AdminLight extends Controller
     /**
      * @return array<string, mixed>
      */
+    /**
+     * A page by ID: the draft, or for archived pages their latest version.
+     */
+    protected function findPage(int $id): ?SiteTree
+    {
+        $record = SiteTree::get()->byID($id);
+        if (!$record && $id) {
+            $record = Versioned::get_latest_version(SiteTree::class, $id);
+        }
+        return $record instanceof SiteTree ? $record : null;
+    }
+
+    /**
+     * Runs one of the page's CMS actions (getCMSActions()) on CMSMain.
+     */
+    protected function runPageAction(HTTPRequest $request, SiteTree $record, string $action, string $which): HTTPResponse
+    {
+        $known = array_filter($this->actionsOf($record->getCMSActions()), fn (array $a): bool => $a['name'] === $action && empty($a['readonly']));
+        /** @var CMSMain $cms */
+        $cms = $this->sectionController('pages', $request);
+        if (!$known || !$cms instanceof CMSMain || !$cms->hasMethod($action) || !$cms->checkAccessAction($action)) {
+            return $this->json(['error' => 'Unknown action'], 400);
+        }
+        $cms->setCurrentRecordID($record->ID);
+        $form = $cms->getEditForm($record->ID);
+        try {
+            $response = $cms->$action(['ID' => $record->ID] + (array) $form->getData(), $form);
+        } catch (ValidationException $e) {
+            return $this->json(['error' => $e->getMessage()], 422);
+        } catch (HTTPResponse_Exception $e) {
+            $response = $e->getResponse();
+        }
+        if ($response instanceof HTTPResponse && $response->getStatusCode() >= 400) {
+            return $this->json(['error' => $response->getStatusDescription() ?: 'Action failed'], $response->getStatusCode());
+        }
+        $toast = rawurldecode((string) ($cms->getResponse()->getHeader('X-Status') ?? ''));
+        $record = $this->findPage((int) $record->ID);
+        if (!$record) {
+            return $this->json(['toast' => $toast ?: null, 'deleted' => true]);
+        }
+        return $this->json(['toast' => $toast ?: null] + $this->payload($record, $this->buildForm($record, $which), $which));
+    }
+
+    /**
+     * @return list<array{name: string, title: string, primary: bool, disabled: bool, readonly: bool, group: ?string}>
+     */
+    protected function actionsOf(FieldList $actions): array
+    {
+        return $this->formActions(Form::create($this, 'ActionsOnly', FieldList::create(), $actions));
+    }
+
+    /**
+     * Notes in the "More options" menu of a page (e.g. its publish state).
+     */
+    protected function moreOptionsInfo(FieldList $actions): string
+    {
+        $html = '';
+        $tab = $actions->findTab('ActionMenus.MoreOptions');
+        if ($tab) {
+            foreach ($tab->Fields()->flattenFields() as $field) {
+                if ($field instanceof LiteralField) {
+                    $html .= $field->getContent();
+                }
+            }
+        }
+        return $html;
+    }
+
     protected function payload(SiteTree $record, Form $form, string $which): array
     {
         $index = SiteTreeIndex::forCurrentState(SiteTree::class);
@@ -1212,6 +1285,9 @@ class AdminLight extends Controller
                 'isPublished' => (bool) $published,
             ],
             'form' => $which,
+            // The page's own CMS actions (save, publish, More options …).
+            'actions' => $this->actionsOf($cmsActions = $record->getCMSActions()),
+            'moreInfo' => $this->moreOptionsInfo($cmsActions),
             'fields' => $this->schema($form),
             'node' => $nodes[0] ?? null,
         ];
