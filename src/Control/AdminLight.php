@@ -30,6 +30,8 @@ use SilverStripe\Control\HTTPResponse;
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Manifest\ModuleResourceLoader;
 use SilverStripe\Forms\CompositeField;
+use SilverStripe\Forms\LiteralField;
+use SilverStripe\Forms\PopoverField;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\Form;
 use SilverStripe\Model\ArrayData;
@@ -138,6 +140,7 @@ class AdminLight extends Controller
         'apiGrid',
         'apiGridAction',
         'apiGridSearch',
+        'apiImport',
     ];
 
     private static array $url_handlers = [
@@ -147,6 +150,7 @@ class AdminLight extends Controller
         'api/form' => 'apiForm',
         'api/grid-action' => 'apiGridAction',
         'api/grid-search' => 'apiGridSearch',
+        'api/import' => 'apiImport',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -419,6 +423,9 @@ class AdminLight extends Controller
         $controller->setRequest($request);
         // The response negotiator renders the edit form only for this header.
         $request->addHeader('X-Pjax', 'CurrentForm');
+        // Classic admin requests are Ajax; only then do redirects keep the
+        // response headers (X-Status: the toast message), see AdminController::redirect().
+        $request->addHeader('X-Requested-With', 'XMLHttpRequest');
         if ($controller instanceof ModelAdmin) {
             $request->setRouteParams(['ModelClass' => $tab]);
         }
@@ -480,22 +487,30 @@ class AdminLight extends Controller
      * Buttons of a form (FormActions, also inside composite fields such as the
      * "more options" group), without the unsaved-changes indicator.
      *
-     * @return list<array{name: string, title: string, primary: bool, disabled: bool}>
+     * @return list<array{name: string, title: string, primary: bool, disabled: bool, group: ?string}>
      */
     protected function formActions(Form $form): array
     {
         $actions = [];
-        foreach ($form->Actions()->flattenFields() as $field) {
-            if (!$field instanceof FormAction || $field->isReadonly()) {
-                continue;
+        $collect = function (iterable $fields, ?string $group) use (&$collect, &$actions): void {
+            foreach ($fields as $field) {
+                if ($field instanceof FormAction) {
+                    if (!$field->isReadonly()) {
+                        $actions[] = [
+                            'name' => (string) $field->actionName(),
+                            'title' => (string) $field->Title(),
+                            'primary' => str_contains((string) $field->extraClass(), 'btn-primary'),
+                            'disabled' => (bool) $field->isDisabled(),
+                            'group' => $group,
+                        ];
+                    }
+                } elseif ($field instanceof CompositeField) {
+                    // Actions in a popover ("More options") stay together in a menu.
+                    $collect($field->getChildren(), $field instanceof PopoverField ? ((string) ($field->getPopoverTitle() ?: $field->Title()) ?: 'More options') : $group);
+                }
             }
-            $actions[] = [
-                'name' => (string) $field->actionName(),
-                'title' => (string) $field->Title(),
-                'primary' => str_contains((string) $field->extraClass(), 'btn-primary'),
-                'disabled' => (bool) $field->isDisabled(),
-            ];
-        }
+        };
+        $collect($form->Actions(), null);
         return $actions;
     }
 
@@ -659,6 +674,45 @@ class AdminLight extends Controller
         }
         $toast = rawurldecode((string) ($resolved['controller']->getResponse()->getHeader('X-Status') ?? ''));
         return $this->json(['toast' => $toast ?: null] + $data->describe($gridField, $resolved['gridPath']));
+    }
+
+    /**
+     * CSV import of a ModelAdmin list (its ImportForm and import action).
+     * GET ?path=<list path>: field descriptions; POST (multipart): _CsvFile,
+     * EmptyBeforeImport → the form's message.
+     */
+    public function apiImport(HTTPRequest $request): HTTPResponse
+    {
+        $resolved = $this->resolveFormPath((string) $request->requestVar('path'), $request);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        $controller = $resolved['controller'];
+        $form = $controller instanceof ModelAdmin && !$resolved['itemRequest'] ? $controller->ImportForm() : null;
+        if (!$form instanceof Form) {
+            return $this->json(['error' => 'No import here'], 404);
+        }
+        if (!$request->isPOST()) {
+            $spec = '';
+            foreach ($form->Fields() as $field) {
+                if ($field instanceof LiteralField) {
+                    $spec .= $field->getContent();
+                }
+            }
+            return $this->json(['spec' => $spec, 'replaceTitle' => (string) $form->Fields()->dataFieldByName('EmptyBeforeImport')?->Title()]);
+        }
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $form->loadDataFrom($request->postVars());
+        try {
+            $controller->import($form->getData(), $form);
+        } catch (HTTPResponse_Exception $e) {
+            $form->sessionMessage($e->getResponse()->getBody() ?: 'Import failed', 'error');
+        }
+        $message = ['text' => (string) $form->getMessage(), 'type' => (string) $form->getMessageType()];
+        $form->clearFormState();
+        return $this->json(['message' => $message]);
     }
 
     /**
@@ -834,6 +888,10 @@ class AdminLight extends Controller
             }
             $detail = $itemRequest->getGridField()->getConfig()->getComponentByType(GridFieldDetailForm::class);
             $record = $itemRequest->getRecord();
+            // Status flags (draft, modified, custom) next to the record's crumb.
+            if ($breadcrumbs && $record->isInDB() && $record->hasMethod('getStatusFlagMarkup')) {
+                $breadcrumbs[array_key_last($breadcrumbs)]['flags'] = (string) $record->getStatusFlagMarkup();
+            }
             $nav = ['prev' => null, 'next' => null, 'add' => null];
             if ($record->isInDB() && $detail->getShowPagination()) {
                 $prev = $itemRequest->getPreviousRecordID();

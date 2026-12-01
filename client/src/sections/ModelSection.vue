@@ -1,6 +1,6 @@
 <script setup>
 import { computed, provide, reactive, ref, watch } from 'vue';
-import { adminLink, get, navigate, post, showToast, state } from '../api.js';
+import { adminLink, boot, get, navigate, post, showToast, state } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
 
@@ -26,7 +26,8 @@ const message = ref(null);
 const loadKey = ref(0);
 // Table states per GridField name. Kept in sessionStorage per section, so a
 // search survives leaving the section and browser back/forward (per tab).
-const storageKey = `al-grid-state:${props.path.split('/')[0]}`;
+// Scoped to the login session (its security token): a new login starts unfiltered.
+const storageKey = `al-grid-state:${boot.securityID}:${props.path.split('/')[0]}`;
 function readState() {
   try {
     return JSON.parse(window.sessionStorage.getItem(storageKey) || '{}') || {};
@@ -119,10 +120,19 @@ async function load() {
   }
 }
 
+// Confirmations as in the classic admin.
 const CONFIRM = {
   doDelete: 'Are you sure you want to delete this record?',
   doArchive: 'Are you sure you want to archive this record?',
+  doUnpublish: 'Are you sure you want to remove this record from the published site?',
 };
+const mainActions = computed(() => (payload.value?.actions || []).filter((a) => !a.group));
+const actionGroups = computed(() => {
+  const groups = {};
+  (payload.value?.actions || []).filter((a) => a.group).forEach((a) => { (groups[a.group] ||= []).push(a); });
+  return groups;
+});
+const openGroup = ref(null);
 
 async function submit(action) {
   if (busy.value || !action) {
@@ -177,6 +187,8 @@ watch(() => [props.path, state.locale], load, { immediate: true });
           <li v-for="(crumb, index) in crumbs" :key="index">
             <a v-if="crumb.path && index < crumbs.length - 1" :href="adminLink(crumb.path)" @click="go(crumb.path, $event)">{{ crumb.title }}</a>
             <span v-else aria-current="page">{{ crumb.title }}</span>
+            <!-- Status flags of the record (server markup: badge status-*). -->
+            <span v-if="crumb.flags" class="al-flags" v-html="crumb.flags"></span>
           </li>
         </ol>
       </nav>
@@ -243,7 +255,7 @@ watch(() => [props.path, state.locale], load, { immediate: true });
 
     <footer v-if="payload && payload.actions.length" class="al-actions btn-toolbar">
       <button
-        v-for="action in payload.actions"
+        v-for="action in mainActions"
         :id="`${formId}_action_${action.name}`"
         :key="action.name"
         type="button"
@@ -252,6 +264,28 @@ watch(() => [props.path, state.locale], load, { immediate: true });
         :disabled="!!busy || action.disabled"
         @click="submit(action.name)"
       >{{ action.title }}</button>
+      <!-- Secondary actions ("More options": unpublish, archive …) in a menu. -->
+      <div v-for="(group, title) in actionGroups" :key="title" class="al-actions__group">
+        <button
+          type="button"
+          class="al-btn"
+          :title="title"
+          aria-haspopup="true"
+          :aria-expanded="openGroup === title"
+          @click="openGroup = openGroup === title ? null : title"
+        >{{ title }}</button>
+        <ul v-show="openGroup === title" class="al-actions__menu">
+          <li v-for="action in group" :key="action.name">
+            <button
+              :id="`${formId}_action_${action.name}`"
+              type="button"
+              class="al-actions__menuitem"
+              :disabled="!!busy || action.disabled"
+              @click="openGroup = null; submit(action.name)"
+            >{{ action.title }}</button>
+          </li>
+        </ul>
+      </div>
       <span v-if="dirty" class="al-dirty">Unsaved changes</span>
     </footer>
   </section>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, nextTick, ref, watch } from 'vue';
-import { adminLink, boot, get, mapAdminLink, navigate, post, showToast, useFormState, provideFormState, FieldNodes } from 'admin-light';
+import { adminLink, boot, get, mapAdminLink, navigate, post, upload, showToast, useFormState, provideFormState, FieldNodes, Modal } from 'admin-light';
 import SearchableDropdown from './SearchableDropdown.vue';
 
 /**
@@ -45,10 +45,11 @@ const filterTags = computed(() => {
     }
   });
   walkNodes(search.value?.fields);
-  return Object.entries(search.value?.filters || {}).map(([name, value]) => ({
-    name,
-    label: name === search.value.generalField ? String(value) : `${String(titles[name] || name).replace(/<[^>]+>/g, '')}: ${Array.isArray(value) ? value.join(', ') : value}`,
-  }));
+  return Object.entries(search.value?.filters || {}).map(([name, value]) => {
+    const title = name === search.value.generalField ? '' : String(titles[name] || name).replace(/<[^>]+>/g, '');
+    const text = Array.isArray(value) ? value.join(', ') : String(value);
+    return { name, title, value: text, label: title ? `${title}: ${text}` : text };
+  });
 });
 
 function removeFilter(name) {
@@ -281,6 +282,49 @@ async function linkExisting() {
   }
 }
 
+// CSV import (ModelAdmin's ImportForm) in a dialog.
+const importOpen = ref(false);
+const importInfo = ref(null);
+const importMessage = ref(null);
+const importBusy = ref(false);
+const importFile = ref(null);
+const importReplace = ref(false);
+const listPath = computed(() => data.value.path.replace(/\/EditForm\/field\/[^/]+$/, ''));
+
+async function openImport() {
+  importOpen.value = true;
+  importMessage.value = null;
+  if (!importInfo.value) {
+    try {
+      importInfo.value = await get('/import', { path: listPath.value });
+    } catch (e) {
+      importMessage.value = { text: e.message, type: 'error' };
+    }
+  }
+}
+
+async function runImport() {
+  const file = importFile.value?.files?.[0];
+  importBusy.value = true;
+  importMessage.value = null;
+  try {
+    const formData = new FormData();
+    if (file) {
+      formData.append('_CsvFile', file);
+    }
+    if (importReplace.value) {
+      formData.append('EmptyBeforeImport', '1');
+    }
+    const result = await upload('/import', formData, { path: listPath.value });
+    importMessage.value = result.message || (result.error ? { text: result.error, type: 'error' } : null);
+    await reload();
+  } catch (e) {
+    importMessage.value = { text: e.message, type: 'error' };
+  } finally {
+    importBusy.value = false;
+  }
+}
+
 const hasActions = computed(() => data.value.rows.some((row) => row.link || row.actions.length));
 
 /** Text of the first cell, for "Edit …" and menu labels. */
@@ -308,6 +352,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
         <SearchableDropdown v-model="linkChoice" :field="linkField" />
         <button type="button" class="al-btn" :disabled="!linkChoice" @click="linkExisting">{{ data.linkExisting.title }}</button>
       </div>
+      <button v-if="data.import" type="button" class="al-btn" @click="openImport">{{ data.import.title }}</button>
       <span class="al-spacer"></span>
       <button
         v-if="search"
@@ -324,7 +369,8 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
     <!-- "search-box__tags": class of the classic filter tags. -->
     <ul v-if="filterTags.length" class="al-dt__tags search-box__tags" aria-label="Active filters">
       <li v-for="tag in filterTags" :key="tag.name" class="al-dt__tag">
-        <span>{{ tag.label }}</span>
+        <!-- Title in its own element: a click on a record's name must not hit its filter tag. -->
+        <span class="al-dt__taglabel"><span v-if="tag.title">{{ tag.title }}: </span>{{ tag.value }}</span>
         <button type="button" :aria-label="`Remove filter ${tag.label}`" @click="removeFilter(tag.name)">×</button>
       </li>
     </ul>
@@ -363,11 +409,11 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
               v-for="column in data.columns"
               :key="column.name"
               scope="col"
-              :class="[`col-${column.name.replace(/\./g, '-')}`, column.sortable ? `col-action_SetOrder${column.name}` : '']"
+              :class="column.sortable ? `col-action_SetOrder${column.name}` : null"
               :aria-sort="ariaSort(column)"
             >
               <!-- IDs/classes of the classic GridField (Behat steps use them). -->
-              <button v-if="column.sortable && !data.readOnly" :id="`action_SetOrder${column.name}`" type="button" class="al-dt__sort" @click="sortBy(column)">
+              <button v-if="column.sortable" :id="`action_SetOrder${column.name}`" type="button" class="al-dt__sort" @click="sortBy(column)">
                 {{ column.title }}<span class="al-dt__sorticon" aria-hidden="true">{{ data.sort?.column === column.name ? (data.sort.dir === 'desc' ? '▼' : '▲') : '' }}</span>
               </button>
               <template v-else>{{ column.title }}</template>
@@ -417,5 +463,23 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
       <button id="action_pagination_next" type="button" class="al-btn al-btn--small" :disabled="data.page >= pages" title="Next page" @click="goTo(data.page + 1)">›</button>
       <span class="pagination-records-number" aria-live="polite">{{ pageRange }}</span>
     </nav>
+    <Modal :open="importOpen" :title="data.import?.title || 'Import CSV'" @close="importOpen = false">
+      <!-- ID of the classic import form (Behat steps look for it). -->
+      <form id="Form_ImportForm" class="al-import" novalidate @submit.prevent="runImport">
+        <div v-if="importMessage" class="message al-alert" :class="[importMessage.type, importMessage.type === 'good' ? 'al-alert--ok' : 'al-alert--error']" role="status">{{ importMessage.text }}</div>
+        <div class="al-field al-field--wide">
+          <label class="al-label" :for="`${data.id}__csv`">CSV file</label>
+          <input :id="`${data.id}__csv`" ref="importFile" type="file" name="_CsvFile" accept=".csv,text/csv">
+        </div>
+        <label class="al-check"><input v-model="importReplace" type="checkbox" name="EmptyBeforeImport"> {{ importInfo?.replaceTitle || 'Replace data' }}</label>
+        <details v-if="importInfo?.spec" class="al-import__spec">
+          <summary>Columns</summary>
+          <div v-html="importInfo.spec"></div>
+        </details>
+        <div class="al-actions-inline">
+          <button type="submit" class="al-btn al-btn--primary" :disabled="importBusy">Import from CSV</button>
+        </div>
+      </form>
+    </Modal>
   </section>
 </template>

@@ -12,6 +12,7 @@ use SilverStripe\Forms\GridField\GridField_ActionMenuLink;
 use SilverStripe\Forms\GridField\GridField_DataManipulator;
 use SilverStripe\Forms\GridField\GridFieldAddExistingAutocompleter;
 use SilverStripe\Forms\GridField\GridFieldAddNewButton;
+use SilverStripe\Forms\GridField\GridFieldImportButton;
 use SilverStripe\Forms\GridField\GridFieldDataColumns;
 use SilverStripe\Forms\GridField\GridFieldDetailForm;
 use SilverStripe\Forms\GridField\GridFieldEditButton;
@@ -142,6 +143,10 @@ class GridFieldData
             'perPage' => $perPage,
             'add' => $detail ? $this->addButton($gridField, $path) : null,
             'linkExisting' => $this->linkExisting($gridField),
+            // CSV import of ModelAdmin (its ImportForm, see AdminLight::apiImport()).
+            'import' => ($button = $gridField->getConfig()->getComponentByType(GridFieldImportButton::class)) && $button->getImportForm()
+                ? ['title' => _t('SilverStripe\\Admin\\ModelAdmin.IMPORT_CSV', 'Import CSV')]
+                : null,
             'search' => $this->search($gridField),
             'readOnly' => $gridField->isReadonly(),
         ];

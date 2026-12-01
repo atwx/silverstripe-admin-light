@@ -61,7 +61,9 @@ export function useFormState() {
     });
     const general = (data.errors || []).filter((message) => !message.field).map((message) => message.value);
     // "Validation Error" is the classic admin's wording (its Behat features look for it).
-    generalError.value = general.join(' ') || (data.errors?.length ? 'Validation Error: please check the highlighted fields.' : '');
+    generalError.value = data.errors?.length
+      ? `Validation Error: ${general.join(' ') || 'please check the highlighted fields.'}`
+      : '';
     // After a failed save the form stays dirty.
     initial.value = data.errors?.length ? '' : JSON.stringify(pick());
   }
