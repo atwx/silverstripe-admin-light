@@ -81,6 +81,7 @@ export function useFormState() {
 export function provideFormState(state, activeTabs = reactive({})) {
   provide('form', { values: state.values, errors: state.errors });
   provide('activeTabs', activeTabs);
+  provide('openToggles', reactive({}));
 }
 
 /**

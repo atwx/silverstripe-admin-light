@@ -9,6 +9,7 @@ use SilverStripe\CMS\Model\SiteTree;
 use SilverStripe\Control\Controller;
 use SilverStripe\Control\Director;
 use SilverStripe\Forms\CompositeField;
+use SilverStripe\Forms\ToggleCompositeField;
 use SilverStripe\Forms\ConfirmedPasswordField;
 use SilverStripe\Forms\PasswordField;
 use SilverStripe\Security\PermissionCheckboxSetField;
@@ -119,6 +120,17 @@ class SchemaBuilder
             $children = $this->build($field->getChildren());
             if (!$children) {
                 return null;
+            }
+            if ($field instanceof ToggleCompositeField) {
+                // Collapsible section ("Metadata" of pages).
+                return [
+                    'kind' => 'toggle',
+                    'name' => $field->getName(),
+                    'id' => $field->ID(),
+                    'title' => $field->Title() ?: $field->getName(),
+                    'startClosed' => (bool) $field->getStartClosed(),
+                    'children' => $children,
+                ];
             }
             return [
                 'kind' => 'group',

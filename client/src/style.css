@@ -358,3 +358,16 @@ textarea.al-input { resize: vertical; }
 .al-urlsegment__url { overflow-wrap: anywhere; }
 .al-urlsegment__prefix { color: var(--al-muted); }
 .al-urlsegment__input { flex: 1; min-width: 12rem; }
+
+/* Collapsible sections (ToggleCompositeField) */
+.al-toggle { border: 1px solid var(--al-border); border-radius: var(--al-radius); margin: 16px 0; }
+.al-toggle__heading { margin: 0; font-size: inherit; }
+.al-toggle__header {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 10px 12px; border: 0; background: none; font: inherit; font-weight: 600;
+  text-align: left; cursor: pointer; color: inherit;
+}
+.al-toggle__header::before { content: "\25B8"; transition: transform .15s; }
+.al-toggle.is-open .al-toggle__header::before { transform: rotate(90deg); }
+.al-toggle__header:focus-visible { outline: 2px solid var(--al-accent); outline-offset: -2px; }
+.al-toggle__body { padding: 0 12px 12px; }

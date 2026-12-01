@@ -27,6 +27,17 @@ function hasErrors(nodes) {
   });
 }
 
+// Open state of collapsible sections, shared by the whole form.
+const openToggles = inject('openToggles', reactive({}));
+
+function isOpen(node) {
+  if (node.name in openToggles) {
+    return openToggles[node.name];
+  }
+  // Sections with an invalid field start open.
+  return !node.startClosed || hasErrors(node.children);
+}
+
 // Active tab per tab set, shared by the whole form.
 const activeTabs = inject('activeTabs', reactive({}));
 
@@ -114,6 +125,22 @@ async function onTabKeydown(event, set) {
       <legend v-if="node.title">{{ node.title }}</legend>
       <div class="al-group__fields"><FieldNodes :nodes="node.children" :depth="depth + 1" /></div>
     </fieldset>
+    <!-- "ui-accordion-header": class of the classic toggle header (Behat steps click it). -->
+    <section v-else-if="node.kind === 'toggle'" class="al-toggle" :class="{ 'is-open': isOpen(node) }">
+      <h3 class="al-toggle__heading">
+        <button
+          :id="`${node.id}_header`"
+          type="button"
+          class="al-toggle__header ui-accordion-header"
+          :aria-expanded="isOpen(node)"
+          :aria-controls="`${node.id}_body`"
+          @click="openToggles[node.name] = !isOpen(node)"
+        >{{ node.title }}</button>
+      </h3>
+      <div v-show="isOpen(node)" :id="`${node.id}_body`" class="al-toggle__body" @al-reveal="openToggles[node.name] = true">
+        <FieldNodes :nodes="node.children" :depth="depth + 1" />
+      </div>
+    </section>
     <FieldNodes v-else-if="node.kind === 'tab'" :nodes="node.children" :depth="depth + 1" />
     <FieldHolder v-else :field="node" />
   </template>

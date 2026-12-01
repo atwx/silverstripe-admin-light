@@ -36,6 +36,7 @@ use SilverStripe\Forms\LiteralField;
 use SilverStripe\Forms\PopoverField;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\Form;
+use SilverStripe\Forms\SelectField;
 use SilverStripe\Model\ArrayData;
 use SilverStripe\ORM\FieldType\DBField;
 use SilverStripe\Core\Validation\ValidationException;
@@ -340,6 +341,17 @@ class AdminLight extends Controller
         }
 
         $form = $this->buildForm($record, $which);
+        // A new page type: continue with an instance of that class (like CMSMain::save()).
+        $className = $request->postVar('ClassName');
+        $classField = $form->Fields()->dataFieldByName('ClassName');
+        if (is_string($className) && $className !== $record->ClassName
+            && in_array('ClassName', (array) $request->postVar('_fields'), true)
+            && $classField instanceof SelectField && !$classField->isReadonly()
+            && array_key_exists($className, $classField->getSourceAsArray())
+        ) {
+            $record = $record->newClassInstance($className);
+            $form = $this->buildForm($record, $which);
+        }
         $result = $this->submitForm($request, $form, $record, function (Form $form, array &$editable): void {
             // ParentType is no database field; "root" means no parent.
             if (in_array('ParentType', $editable, true) && $form->Fields()->dataFieldByName('ParentType')?->dataValue() === 'root') {
