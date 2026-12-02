@@ -27,7 +27,7 @@ const loading = ref(false);
 const error = ref('');
 const page = ref(1);
 const sort = ref('title,asc');
-const view = ref(readPref('view') || 'grid');
+const view = ref(({ table: 'table', tile: 'grid' })[new URLSearchParams(window.location.search).get('view')] || readPref('view') || 'grid');
 // Uploads in progress or failed (shown in front of the folder's files).
 const uploads = ref([]);
 let uploadSeq = 0;
@@ -147,6 +147,7 @@ watch(folderId, (value, old) => {
     uploads.value = [];
     // Opening a folder (also from search results) shows its content.
     applied.value = null;
+    resetRoving();
   }
   load();
 }, { immediate: true });
@@ -187,7 +188,20 @@ function clearSelection() {
 
 function setView(value) {
   view.value = value;
+  resetRoving();
   writePref('view', value);
+}
+
+function sortBy(field) {
+  const [current, direction] = sort.value.split(',');
+  setSort(`${field},${current === field && direction === 'asc' ? 'desc' : 'asc'}`);
+}
+function sortState(field) {
+  const [current, direction] = sort.value.split(',');
+  if (current !== field) {
+    return 'none';
+  }
+  return direction === 'asc' ? 'ascending' : 'descending';
 }
 
 function setSort(value) {
@@ -198,6 +212,7 @@ function setSort(value) {
 
 function setPage(value) {
   page.value = Math.min(Math.max(1, value), pageCount.value);
+  resetRoving();
   load();
 }
 
@@ -258,16 +273,26 @@ async function uploadFiles(list) {
     formData.append('Upload', file);
     formData.append('ParentID', String(target));
     try {
-      await upload('/assets/upload', formData);
+      const data = await upload('/assets/upload', formData);
       entry.done = true;
+      entry.fileId = data.file?.id || null;
     } catch (e) {
       entry.error = e.message || 'Failed to upload file';
     }
   }));
   // Uploaded files are now part of the folder; failed ones stay with their error.
+  const finished = uploads.value.filter((entry) => entry.done);
+  const failed = uploads.value.filter((entry) => entry.error);
   uploads.value = uploads.value.filter((entry) => !entry.done);
   if (target === folderId.value) {
     await load();
+    // Focus follows the new file (or the failed upload) in the gallery.
+    const last = finished.at(-1);
+    if (last?.fileId && items.value.some((item) => item.id === last.fileId)) {
+      focusKey(`i${last.fileId}`);
+    } else if (failed.length) {
+      focusKey(uploadKey(failed.at(-1)));
+    }
   }
 }
 function dismissUpload(entry) {
@@ -289,8 +314,10 @@ async function createFolder() {
     creating.value = false;
     newFolderName.value = '';
     await load();
-    // Like the classic admin: the new folder opens in the editor.
+    // Like the classic admin: the new folder opens in the editor. It becomes
+    // the gallery's tab stop, without moving focus there.
     if (data.record?.id) {
+      activeKey.value = `i${data.record.id}`;
       navigate(filePath(data.record.id));
     }
   } catch (e) {
@@ -395,6 +422,177 @@ function onEditorDelete(record) {
   }
 }
 
+// Keyboard model of the gallery: one tab stop (roving tabindex), arrow keys
+// move by the visual layout, Home/End within the row, Ctrl+Home/End to the
+// first/last item, Enter opens, Space selects. In the table, Left/Right also
+// move through the cells of a row (Title, Status, Size, Modified).
+const galleryEl = ref(null);
+const activeKey = ref(null);
+const activeCol = ref(null);
+const TABLE_COLS = ['title', 'status', 'size', 'modified'];
+const keyOf = (item) => `i${item.id}`;
+const uploadKey = (entry) => `u${entry.key}`;
+const navKeys = computed(() => (view.value === 'grid'
+  ? [...folders.value.map(keyOf), ...uploads.value.map(uploadKey), ...files.value.map(keyOf)]
+  : [...uploads.value.map(uploadKey), ...items.value.map(keyOf)]));
+const tabKey = computed(() => (navKeys.value.includes(activeKey.value) ? activeKey.value : navKeys.value[0]));
+
+function itemTabindex(key) {
+  return key === tabKey.value && !activeCol.value ? 0 : -1;
+}
+function cellTabindex(key, col) {
+  return key === tabKey.value && activeCol.value === col ? 0 : -1;
+}
+function elFor(key) {
+  return galleryEl.value?.querySelector(`[data-key="${key}"]`) || null;
+}
+function focusKey(key, col = null) {
+  activeKey.value = key;
+  activeCol.value = col;
+  nextTick(() => {
+    const el = elFor(key);
+    (col ? el?.querySelector(`[data-col="${col}"]`) : el)?.focus();
+  });
+}
+function resetRoving() {
+  activeKey.value = null;
+  activeCol.value = null;
+}
+
+/** Items grouped into visual rows (by their top edge), left to right. */
+function visualRows() {
+  const boxes = navKeys.value.map((key) => {
+    const rect = elFor(key)?.getBoundingClientRect();
+    return rect ? { key, top: rect.top, left: rect.left } : null;
+  }).filter(Boolean).sort((a, b) => a.top - b.top || a.left - b.left);
+  const rows = [];
+  boxes.forEach((box) => {
+    const row = rows[rows.length - 1];
+    if (row && Math.abs(row[0].top - box.top) < 4) {
+      row.push(box);
+    } else {
+      rows.push([box]);
+    }
+  });
+  return rows;
+}
+function vertical(key, direction) {
+  const rows = visualRows();
+  const index = rows.findIndex((row) => row.some((box) => box.key === key));
+  const target = rows[index + direction];
+  if (!target) {
+    return null;
+  }
+  const me = rows[index].find((box) => box.key === key);
+  // The same column, or the row's last item when it has none there.
+  return (target.find((box) => Math.abs(box.left - me.left) < 4) || target[target.length - 1]).key;
+}
+function rowKeys(key) {
+  return (visualRows().find((row) => row.some((box) => box.key === key)) || []).map((box) => box.key);
+}
+
+function entryFor(key) {
+  return key.startsWith('u') ? uploads.value.find((entry) => uploadKey(entry) === key) : null;
+}
+function itemFor(key) {
+  return key.startsWith('i') ? items.value.find((item) => keyOf(item) === key) : null;
+}
+function activate(key) {
+  const entry = entryFor(key);
+  if (entry) {
+    if (entry.error) {
+      // A failed upload goes away; focus moves to what takes its place.
+      const index = navKeys.value.indexOf(key);
+      dismissUpload(entry);
+      nextTick(() => {
+        const next = navKeys.value[Math.min(index, navKeys.value.length - 1)];
+        if (next) {
+          focusKey(next);
+        }
+      });
+    }
+    return;
+  }
+  const item = itemFor(key);
+  if (item) {
+    open(item);
+  }
+}
+
+function onGalleryKeydown(event) {
+  const itemEl = event.target.closest('[data-key]');
+  if (!itemEl || event.altKey || event.metaKey) {
+    return;
+  }
+  const key = itemEl.dataset.key;
+  const keys = navKeys.value;
+  const index = keys.indexOf(key);
+  const col = event.target.dataset.col || null;
+  let next;
+  let nextCol = col;
+  if (view.value === 'table') {
+    switch (event.key) {
+      case 'ArrowUp': next = keys[index - 1]; break;
+      case 'ArrowDown': next = keys[index + 1]; break;
+      case 'ArrowLeft':
+        next = key;
+        nextCol = col ? TABLE_COLS[TABLE_COLS.indexOf(col) - 1] || null : null;
+        break;
+      case 'ArrowRight':
+        next = key;
+        nextCol = col ? TABLE_COLS[Math.min(TABLE_COLS.indexOf(col) + 1, TABLE_COLS.length - 1)] : TABLE_COLS[0];
+        break;
+      case 'Home':
+        next = col ? key : keys[0];
+        nextCol = col ? TABLE_COLS[0] : null;
+        break;
+      case 'End':
+        next = col ? key : keys[keys.length - 1];
+        nextCol = col ? TABLE_COLS[TABLE_COLS.length - 1] : null;
+        break;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        // Only on the row; a cell does nothing.
+        if (!col) {
+          event.key === 'Enter' ? activate(key) : toggleKey(key);
+        }
+        return;
+      default:
+        return;
+    }
+  } else {
+    switch (event.key) {
+      case 'ArrowLeft': next = keys[index - 1]; break;
+      case 'ArrowRight': next = keys[index + 1]; break;
+      case 'ArrowUp': next = vertical(key, -1); break;
+      case 'ArrowDown': next = vertical(key, 1); break;
+      case 'Home': next = event.ctrlKey ? keys[0] : rowKeys(key)[0]; break;
+      case 'End': next = event.ctrlKey ? keys[keys.length - 1] : rowKeys(key).at(-1); break;
+      case 'Enter': event.preventDefault(); activate(key); return;
+      case ' ': event.preventDefault(); toggleKey(key); return;
+      default: return;
+    }
+  }
+  event.preventDefault();
+  if (next) {
+    focusKey(next, nextCol);
+  }
+}
+function toggleKey(key) {
+  const item = itemFor(key);
+  if (item) {
+    toggle(item);
+  }
+}
+function onGalleryFocusin(event) {
+  const itemEl = event.target.closest('[data-key]');
+  if (itemEl) {
+    activeKey.value = itemEl.dataset.key;
+    activeCol.value = event.target.dataset.col || null;
+  }
+}
+
 const dirty = computed(() => !!editor.value?.dirty);
 defineExpose({ dirty });
 
@@ -462,8 +660,8 @@ function statusOf(item) {
             </select>
           </label>
           <div class="al-segments al-segments--small" role="group" aria-label="View">
-            <button type="button" title="Show as tiles" :aria-pressed="view === 'grid'" :class="{ 'is-active': view === 'grid' }" @click="setView('grid')">Tiles</button>
-            <button type="button" title="Show as table" :aria-pressed="view === 'table'" :class="{ 'is-active': view === 'table' }" @click="setView('table')">Table</button>
+            <button id="button-view-tile" type="button" title="Show as tiles" :aria-pressed="view === 'grid'" :class="{ 'is-active': view === 'grid' }" @click="setView('grid')">Tiles</button>
+            <button id="button-view-table" type="button" title="Show as table" :aria-pressed="view === 'table'" :class="{ 'is-active': view === 'table' }" @click="setView('table')">Table</button>
           </div>
         </div>
 
@@ -538,83 +736,152 @@ function statusOf(item) {
         <p v-if="loading && !folder" class="al-empty">Loading…</p>
         <p v-else-if="folder && !items.length && !uploads.length" class="al-empty">No items found</p>
 
-        <!-- Tiles -->
-        <div v-if="view === 'grid'" class="al-files__grid gallery__main gallery__main-view--tile">
-          <div v-if="folders.length" class="al-files__tiles gallery__folders">
+        <p id="al-files-keys" class="al-visually-hidden">Arrow keys move, Enter opens, Space selects.</p>
+        <!-- Tiles: a listbox with one tab stop; folders and files as groups. -->
+        <div
+          v-if="view === 'grid'"
+          ref="galleryEl"
+          class="al-files__grid gallery__main gallery__main-view--tile"
+          role="listbox"
+          aria-multiselectable="true"
+          :aria-label="crumbs.length ? `Content of ${crumbs[crumbs.length - 1].title}` : 'Files'"
+          aria-describedby="al-files-keys"
+          @keydown="onGalleryKeydown"
+          @focusin="onGalleryFocusin"
+        >
+          <div v-if="folders.length" class="al-files__tiles gallery__folders" role="group" aria-label="Folders">
             <div
               v-for="item in folders"
+              :id="`item-${item.id}`"
               :key="item.id"
+              :data-key="keyOf(item)"
               class="gallery-item gallery-item--folder"
               :class="{ 'is-selected': selected.includes(item.id) }"
+              role="option"
+              :aria-selected="selected.includes(item.id)"
+              :aria-labelledby="`item-title-${item.id}`"
+              :tabindex="itemTabindex(keyOf(item))"
+              @click="open(item)"
             >
-              <input :id="`item-${item.id}`" type="checkbox" class="gallery-item__checkbox" :checked="selected.includes(item.id)" @change="toggle(item)">
-              <label :for="`item-${item.id}`" class="gallery-item__checkbox-label"><span class="al-visually-hidden">Select {{ item.title }}</span></label>
-              <button type="button" class="gallery-item__open" :aria-labelledby="`item-title-${item.id}`" @click="open(item)">
-                <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
-              </button>
-              <div :id="`item-title-${item.id}`" class="gallery-item__title" @click="open(item)">{{ item.title }}</div>
-              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
+              <!-- Not a form control: the option carries the selection (Space). -->
+              <label :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
+              <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title">{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
             </div>
           </div>
-          <div v-if="files.length || uploads.length" class="al-files__tiles gallery__files">
-            <div v-for="entry in uploads" :key="'u' + entry.key" class="gallery-item gallery-item--upload" :class="{ 'gallery-item--error': entry.error }">
+          <div v-if="files.length || uploads.length" class="al-files__tiles gallery__files" role="group" aria-label="Files">
+            <div
+              v-for="entry in uploads"
+              :key="'u' + entry.key"
+              :data-key="uploadKey(entry)"
+              class="gallery-item gallery-item--upload"
+              :class="{ 'gallery-item--error': entry.error }"
+              role="option"
+              aria-selected="false"
+              :aria-labelledby="`upload-title-${entry.key} upload-state-${entry.key}`"
+              :tabindex="itemTabindex(uploadKey(entry))"
+            >
               <span class="gallery-item__thumb" aria-hidden="true"></span>
-              <div class="gallery-item__title">{{ entry.name }}</div>
-              <p v-if="entry.error" class="gallery-item__error" role="alert">{{ entry.error }}</p>
-              <p v-else class="gallery-item__progress" role="status">Uploading…</p>
-              <button v-if="entry.error" type="button" class="al-btn al-btn--small al-btn--quiet" @click="dismissUpload(entry)">Remove</button>
+              <div :id="`upload-title-${entry.key}`" class="gallery-item__title">{{ entry.name }}</div>
+              <p v-if="entry.error" :id="`upload-state-${entry.key}`" class="gallery-item__error">{{ entry.error }} <span class="al-visually-hidden">(Enter removes it)</span></p>
+              <p v-else :id="`upload-state-${entry.key}`" class="gallery-item__progress">Uploading…</p>
+              <span v-if="entry.error" class="al-btn al-btn--small al-btn--quiet" aria-hidden="true" @click="dismissUpload(entry)">Remove</span>
             </div>
             <div
               v-for="item in files"
+              :id="`item-${item.id}`"
               :key="item.id"
+              :data-key="keyOf(item)"
               class="gallery-item"
               :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists }"
+              role="option"
+              :aria-selected="selected.includes(item.id)"
+              :aria-current="item.id === editId ? 'true' : null"
+              :aria-labelledby="`item-title-${item.id}`"
+              :tabindex="itemTabindex(keyOf(item))"
+              @click="open(item)"
             >
-              <input :id="`item-${item.id}`" type="checkbox" class="gallery-item__checkbox" :checked="selected.includes(item.id)" @change="toggle(item)">
-              <label :for="`item-${item.id}`" class="gallery-item__checkbox-label"><span class="al-visually-hidden">Select {{ item.title }}</span></label>
-              <button type="button" class="gallery-item__open" :aria-labelledby="`item-title-${item.id}`" :aria-current="item.id === editId ? 'true' : null" @click="open(item)">
+              <label :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
+              <span class="gallery-item__preview">
                 <img v-if="item.thumbnail" class="gallery-item__thumb" :src="item.thumbnail" alt="" loading="lazy">
                 <span v-else class="gallery-item__thumb gallery-item__thumb--file" aria-hidden="true">{{ (item.extension || '').toUpperCase() }}</span>
-                <span v-if="statusOf(item)" class="gallery-item__status file-status-icon" :class="`file-status-icon--${statusOf(item).key}`">{{ statusOf(item).title }}</span>
-              </button>
-              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
-              <div :id="`item-title-${item.id}`" class="gallery-item__title" @click="open(item)">{{ item.title }}</div>
+                <span v-if="statusOf(item)" class="gallery-item__status file-status-icon" :class="`file-status-icon--${statusOf(item).key}`" aria-hidden="true">{{ statusOf(item).title }}</span>
+              </span>
+              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title">{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
             </div>
           </div>
         </div>
 
-        <!-- List -->
-        <table v-else-if="items.length || uploads.length" class="al-files__table gallery__table">
+        <!-- Table: a grid; rows are the tab stop, Left/Right reach their cells. -->
+        <table
+          v-else-if="items.length || uploads.length"
+          ref="galleryEl"
+          class="al-files__table gallery__table"
+          role="grid"
+          aria-multiselectable="true"
+          :aria-label="crumbs.length ? `Content of ${crumbs[crumbs.length - 1].title}` : 'Files'"
+          aria-describedby="al-files-keys"
+          @keydown="onGalleryKeydown"
+          @focusin="onGalleryFocusin"
+        >
           <thead>
             <tr>
-              <th scope="col" class="al-files__col-select"><span class="al-visually-hidden">Select</span></th>
+              <th scope="col" class="al-files__col-select"><span class="al-visually-hidden">Selected</span></th>
               <th scope="col"><span class="al-visually-hidden">Preview</span></th>
-              <th scope="col">Title</th>
-              <th scope="col">Last edited</th>
+              <th scope="col" class="gallery__table-column--title" :aria-sort="sortState('title')">
+                <button type="button" class="al-files__sort-button gallery__table-column__sort-button" @click="sortBy('title')">Title <span aria-hidden="true">{{ sortState('title') === 'ascending' ? '▲' : sortState('title') === 'descending' ? '▼' : '' }}</span></button>
+              </th>
+              <th scope="col">Status</th>
               <th scope="col">Size</th>
+              <th scope="col" class="gallery__table-column--modified" :aria-sort="sortState('lastEdited')">
+                <button type="button" class="al-files__sort-button gallery__table-column__sort-button" @click="sortBy('lastEdited')">Modified <span aria-hidden="true">{{ sortState('lastEdited') === 'ascending' ? '▲' : sortState('lastEdited') === 'descending' ? '▼' : '' }}</span></button>
+              </th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="entry in uploads" :key="'u' + entry.key" class="gallery__table-row" :class="{ 'gallery__table-row--error': entry.error }">
+            <tr
+              v-for="entry in uploads"
+              :key="'u' + entry.key"
+              :data-key="uploadKey(entry)"
+              class="gallery__table-row"
+              :class="{ 'gallery__table-row--error': entry.error }"
+              :tabindex="itemTabindex(uploadKey(entry))"
+            >
               <td></td>
               <td><span class="gallery__table-image" :class="{ 'gallery__table-image--error': entry.error }"></span></td>
-              <td><div><span>{{ entry.name }}</span></div><p v-if="entry.error" role="alert" class="gallery-item__error">{{ entry.error }}</p></td>
-              <td colspan="2"><button v-if="entry.error" type="button" class="al-btn al-btn--small al-btn--quiet" @click="dismissUpload(entry)">Remove</button><span v-else role="status">Uploading…</span></td>
+              <td class="gallery__table-column--title" data-col="title" :tabindex="cellTabindex(uploadKey(entry), 'title')"><div><span>{{ entry.name }}</span></div></td>
+              <td class="gallery__table-column--status" data-col="status" :tabindex="cellTabindex(uploadKey(entry), 'status')">{{ entry.error || 'Uploading…' }}</td>
+              <td class="gallery__table-column--size" data-col="size" :tabindex="cellTabindex(uploadKey(entry), 'size')"></td>
+              <td class="gallery__table-column--modified" data-col="modified" :tabindex="cellTabindex(uploadKey(entry), 'modified')"></td>
             </tr>
-            <tr v-for="item in items" :key="item.id" class="gallery__table-row" :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId }">
-              <td class="al-files__col-select gallery__table-column--select">
-                <input :id="`row-${item.id}`" type="checkbox" :checked="selected.includes(item.id)" :aria-label="`Select ${item.title}`" @change="toggle(item)">
+            <tr
+              v-for="item in items"
+              :key="item.id"
+              :data-key="keyOf(item)"
+              class="gallery__table-row"
+              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId }"
+              :aria-selected="selected.includes(item.id)"
+              :tabindex="itemTabindex(keyOf(item))"
+              @click="open(item)"
+            >
+              <td class="al-files__col-select gallery__table-column--select" @click.stop="toggle(item)">
+                <span class="al-files__check" :class="{ 'is-checked': selected.includes(item.id) }" aria-hidden="true"></span>
               </td>
               <td class="gallery__table-column--image">
                 <img v-if="item.smallThumbnail || item.thumbnail" class="gallery__table-image" :src="item.smallThumbnail || item.thumbnail" alt="" loading="lazy">
                 <span v-else class="gallery__table-image" aria-hidden="true"><svg v-if="item.type === 'folder'" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg><template v-else>{{ (item.extension || '').toUpperCase() }}</template></span>
               </td>
-              <td class="gallery__table-column--title">
-                <div><a :href="adminLink(item.type === 'folder' ? folderPath(item.id) : filePath(item.id))" @click="go(item.type === 'folder' ? folderPath(item.id) : filePath(item.id), $event)"><span>{{ item.title }}</span></a></div>
-                <span v-if="statusOf(item)" class="al-badge" :class="`al-badge--${statusOf(item).key}`">{{ statusOf(item).title }}</span>
+              <td class="gallery__table-column--title" data-col="title" :tabindex="cellTabindex(keyOf(item), 'title')">
+                <div><span>{{ item.title }}</span><span v-if="item.type === 'folder'" class="al-visually-hidden"> (folder)</span></div>
               </td>
-              <td>{{ dateLabel(item.lastEdited) }}</td>
-              <td>{{ item.type === 'folder' ? '' : sizeLabel(item.size) }}</td>
+              <td class="gallery__table-column--status" data-col="status" :tabindex="cellTabindex(keyOf(item), 'status')">
+                <span v-if="statusOf(item)" class="al-badge" :class="`al-badge--${statusOf(item).key}`">{{ statusOf(item).title }}</span>
+                <span v-if="item.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
+              </td>
+              <td class="gallery__table-column--size" data-col="size" :tabindex="cellTabindex(keyOf(item), 'size')">{{ item.type === 'folder' ? '' : sizeLabel(item.size) }}</td>
+              <td class="gallery__table-column--modified" data-col="modified" :tabindex="cellTabindex(keyOf(item), 'modified')">{{ dateLabel(item.lastEdited) }}</td>
             </tr>
           </tbody>
         </table>

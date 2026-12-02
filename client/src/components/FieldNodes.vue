@@ -11,6 +11,8 @@ defineProps({
 
 // Selector of the header slot for the main tab bar (sections provide it).
 const headerTabs = inject('headerTabs', null);
+// "nav-link": tab buttons inside .nav-item wrappers (markup of the classic React forms).
+const tabMarkup = inject('tabMarkup', 'default');
 
 // Field errors of the form: tabs with an invalid field get a marker.
 const form = inject('form', null);
@@ -86,6 +88,29 @@ async function onTabKeydown(event, set) {
         role="tablist"
         @keydown="onTabKeydown($event, node)"
       >
+        <!-- Tabs of the classic React forms (file editor): .nav-item > .nav-link (Behat). -->
+        <template v-if="tabMarkup === 'nav-link'">
+          <span v-for="tab in node.tabs" :key="tab.name" class="nav-item" role="presentation">
+            <button
+              :id="tab.id ? `tab-${tab.id}` : null"
+              type="button"
+              role="tab"
+              :aria-controls="tab.id || null"
+              class="al-tab nav-link"
+              :class="[tab.extraClass, { 'is-active': activeTab(node) === tab.name, active: activeTab(node) === tab.name }]"
+              :aria-selected="activeTab(node) === tab.name"
+              :tabindex="activeTab(node) === tab.name ? 0 : -1"
+              @click="activeTabs[node.name] = tab.name"
+            >
+              {{ tab.title }}
+              <template v-if="hasErrors(tab.children)">
+                <span class="al-tab__error" aria-hidden="true">!</span>
+                <span class="al-visually-hidden"> (contains errors)</span>
+              </template>
+            </button>
+          </span>
+        </template>
+        <template v-else>
         <button
           v-for="tab in node.tabs"
           :key="tab.name"
@@ -105,6 +130,7 @@ async function onTabKeydown(event, set) {
             <span class="al-visually-hidden"> (contains errors)</span>
           </template>
         </button>
+        </template>
       </div>
       </Teleport>
       <!-- v-show keeps editors and their state alive while switching tabs.

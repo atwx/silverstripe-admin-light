@@ -26,6 +26,7 @@ provideFormState(form);
 
 const record = computed(() => payload.value?.record || null);
 provide('fileRecord', record);
+provide('tabMarkup', 'nav-link');
 const formId = computed(() => payload.value?.formId || 'Form_fileEditForm');
 const dirty = computed(() => form.dirty.value || !!replaced.value);
 defineExpose({ dirty, reload: () => load(false) });
@@ -68,7 +69,8 @@ async function load(focus = true) {
     apply(await get(`/assets/file/${props.id}`));
     if (focus) {
       await nextTick();
-      heading.value?.focus();
+      // Like the classic editor: straight into the title field.
+      (formEl.value?.querySelector('input[name="Title"]:not([readonly])') || heading.value)?.focus();
     }
   } catch (e) {
     payload.value = null;
