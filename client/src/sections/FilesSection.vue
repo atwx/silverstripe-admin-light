@@ -120,6 +120,18 @@ function selectable(item) {
 }
 const folders = computed(() => items.value.filter((item) => item.type === 'folder'));
 const files = computed(() => items.value.filter((item) => item.type !== 'folder'));
+/**
+ * Files in display order, as in the classic gallery: new uploads first, then
+ * uploads in progress or failed, then the folder's other files.
+ */
+const fileEntries = computed(() => {
+  const recentIds = new Set(recent.value.map((item) => item.id));
+  return [
+    ...files.value.filter((item) => recentIds.has(item.id)).map((item) => ({ key: `i${item.id}`, item })),
+    ...uploads.value.map((upload) => ({ key: `u${upload.key}`, upload })),
+    ...files.value.filter((item) => !recentIds.has(item.id)).map((item) => ({ key: `i${item.id}`, item })),
+  ];
+});
 const total = computed(() => folder.value?.children?.pageInfo?.totalCount || 0);
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / (folder.value?.pageSize || 50))));
 const crumbs = computed(() => {
@@ -170,6 +182,10 @@ async function load() {
     const data = await get(`/assets/folder/${folderId.value}`, params);
     if (no === loadNo) {
       folder.value = data;
+      if (focusGalleryAfterLoad) {
+        focusGalleryAfterLoad = false;
+        nextTick(() => galleryEl.value?.focus());
+      }
       // Keep only selected items that are still listed.
       selected.value = selected.value.filter((id) => data.children?.nodes?.some((item) => item.id === id));
     }
@@ -604,9 +620,7 @@ function onItemClick(item) {
 const TABLE_COLS = ['title', 'status', 'size', 'modified'];
 const keyOf = (item) => `i${item.id}`;
 const uploadKey = (entry) => `u${entry.key}`;
-const navKeys = computed(() => (view.value === 'grid'
-  ? [...folders.value.map(keyOf), ...uploads.value.map(uploadKey), ...files.value.map(keyOf)]
-  : [...uploads.value.map(uploadKey), ...items.value.map(keyOf)]));
+const navKeys = computed(() => [...folders.value.map(keyOf), ...fileEntries.value.map((entry) => entry.key)]);
 const tabKey = computed(() => (navKeys.value.includes(activeKey.value) ? activeKey.value : navKeys.value[0]));
 
 function itemTabindex(key) {
@@ -688,8 +702,13 @@ function activate(key) {
   const item = itemFor(key);
   if (item) {
     open(item);
+    // Into a folder: focus goes to its content (as in the classic gallery).
+    if (item.type === 'folder') {
+      focusGalleryAfterLoad = true;
+    }
   }
 }
+let focusGalleryAfterLoad = false;
 
 function onGalleryKeydown(event) {
   const itemEl = event.target.closest('[data-key]');
@@ -932,6 +951,7 @@ function statusOf(item) {
           ref="galleryEl"
           class="al-files__grid gallery__main gallery__main-view--tile"
           role="listbox"
+          tabindex="-1"
           aria-multiselectable="true"
           :aria-label="crumbs.length ? `Content of ${crumbs[crumbs.length - 1].title}` : 'Files'"
           aria-describedby="al-files-keys"
@@ -963,8 +983,9 @@ function statusOf(item) {
             </div>
           </div>
           <div v-if="files.length || uploads.length" class="al-files__tiles gallery__files" role="group" aria-label="Files">
+            <template v-for="row in fileEntries" :key="row.key">
             <div
-              v-for="entry in uploads"
+              v-for="entry in (row.upload ? [row.upload] : [])"
               :key="'u' + entry.key"
               :data-key="uploadKey(entry)"
               class="gallery-item gallery-item--upload"
@@ -981,7 +1002,7 @@ function statusOf(item) {
               <span v-if="entry.error" class="al-btn al-btn--small al-btn--quiet" aria-hidden="true" @click="dismissUpload(entry)">Remove</span>
             </div>
             <div
-              v-for="item in files"
+              v-for="item in (row.item ? [row.item] : [])"
               :id="`item-${item.id}`"
               :key="item.id"
               :data-key="keyOf(item)"
@@ -1004,6 +1025,7 @@ function statusOf(item) {
               <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
               <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
             </div>
+            </template>
           </div>
         </div>
 
@@ -1035,8 +1057,9 @@ function statusOf(item) {
             </tr>
           </thead>
           <tbody>
+            <template v-for="row in [...folders.map((item) => ({ key: keyOf(item), item })), ...fileEntries]" :key="row.key">
             <tr
-              v-for="entry in uploads"
+              v-for="entry in (row.upload ? [row.upload] : [])"
               :key="'u' + entry.key"
               :data-key="uploadKey(entry)"
               class="gallery__table-row"
@@ -1051,7 +1074,7 @@ function statusOf(item) {
               <td class="gallery__table-column--modified" data-col="modified" :tabindex="cellTabindex(uploadKey(entry), 'modified')"></td>
             </tr>
             <tr
-              v-for="item in items"
+              v-for="item in (row.item ? [row.item] : [])"
               :key="item.id"
               :data-key="keyOf(item)"
               class="gallery__table-row"
@@ -1077,6 +1100,7 @@ function statusOf(item) {
               <td class="gallery__table-column--size" data-col="size" :tabindex="cellTabindex(keyOf(item), 'size')">{{ item.type === 'folder' ? '' : sizeLabel(item.size) }}</td>
               <td class="gallery__table-column--modified" data-col="modified" :tabindex="cellTabindex(keyOf(item), 'modified')">{{ dateLabel(item.lastEdited) }}</td>
             </tr>
+            </template>
           </tbody>
         </table>
 
