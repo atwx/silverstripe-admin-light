@@ -6,6 +6,7 @@ import FormSection from './sections/FormSection.vue';
 import ModelSection from './sections/ModelSection.vue';
 import ReportSection from './sections/ReportSection.vue';
 import FilesSection from './sections/FilesSection.vue';
+import LoginDialog from './components/LoginDialog.vue';
 
 const section = ref(null);
 // Path below the admin base, e.g. "security/users/EditForm/field/users/item/3".
@@ -185,5 +186,6 @@ onBeforeUnmount(() => {
         <button type="button" class="toast__close" aria-label="Close" @click="dismissToast(toast.id)">×</button>
       </div>
     </div>
+    <LoginDialog />
   </div>
 </template>

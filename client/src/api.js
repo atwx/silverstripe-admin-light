@@ -87,38 +87,106 @@ async function handle(response) {
   return data;
 }
 
+/**
+ * Session expiry: the API answers 403 with "X-Reauthenticate" (as for the
+ * classic admin's ajax requests). The shell then shows the CMS login dialog
+ * (CMSSecurity in an iframe); after logging in again its page posts the new
+ * SecurityID, and the request runs again.
+ */
+export const login = reactive({ open: false, url: '' });
+let loginWaiters = [];
+
+function requestLogin() {
+  if (!login.open) {
+    const target = new URL('CMSSecurity/login', document.baseURI);
+    if (boot.tempID) {
+      target.searchParams.set('tempid', boot.tempID);
+    }
+    target.searchParams.set('BackURL', window.location.href);
+    login.url = target.toString();
+    login.open = true;
+  }
+  return new Promise((resolve, reject) => loginWaiters.push({ resolve, reject }));
+}
+
+/** Login dialog closed: requests waiting for it run again (or fail when cancelled). */
+export function finishLogin(success) {
+  login.open = false;
+  const waiters = loginWaiters;
+  loginWaiters = [];
+  waiters.forEach((waiter) => (success ? waiter.resolve() : waiter.reject(new Error('Not logged in'))));
+}
+
+window.addEventListener('message', (event) => {
+  if (event.origin !== window.location.origin || typeof event.data !== 'string') {
+    return;
+  }
+  let message;
+  try {
+    message = JSON.parse(event.data);
+  } catch {
+    return;
+  }
+  if (message?.type === 'callback' && message.callback === 'reauthenticate') {
+    if (message.data?.SecurityID) {
+      boot.securityID = message.data.SecurityID;
+    }
+    if (message.data?.TempID) {
+      boot.tempID = message.data.TempID;
+    }
+    finishLogin(true);
+  }
+});
+
+/** Run a request; after a session expiry, once more after logging in again. */
+async function send(request) {
+  return track((async () => {
+    let response = await request();
+    if (response.status === 403 && response.headers.get('X-Reauthenticate')) {
+      await requestLogin();
+      response = await request();
+    }
+    return handle(response);
+  })());
+}
+
 /** GET a JSON API endpoint below /light/api. */
 export async function get(path, params) {
-  return track(fetch(url(path, params), {
+  return send(() => fetch(url(path, params), {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
-  }).then(handle));
+  }));
 }
 
 /** POST form-encoded values (Silverstripe forms parse them natively). */
 export async function post(path, values, params) {
-  const body = new URLSearchParams();
-  body.append('SecurityID', boot.securityID);
-  for (const [name, value] of Object.entries(values)) {
-    appendValue(body, name, value);
-  }
-  return track(fetch(url(path, params), {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-    body,
-  }).then(handle));
+  return send(() => {
+    // Built per attempt: a new login brings a new SecurityID.
+    const body = new URLSearchParams();
+    body.append('SecurityID', boot.securityID);
+    for (const [name, value] of Object.entries(values)) {
+      appendValue(body, name, value);
+    }
+    return fetch(url(path, params), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      body,
+    });
+  });
 }
 
 /** POST multipart form data (file uploads). */
 export async function upload(path, formData, params) {
-  formData.append('SecurityID', boot.securityID);
-  return track(fetch(url(path, params), {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-    body: formData,
-  }).then(handle));
+  return send(() => {
+    formData.set('SecurityID', boot.securityID);
+    return fetch(url(path, params), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      body: formData,
+    });
+  });
 }
 
 function appendValue(body, name, value) {

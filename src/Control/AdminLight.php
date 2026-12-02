@@ -9,6 +9,7 @@ use SilverStripe\Forms\GridField\GridFieldExportButton;
 use SilverStripe\Reports\Report;
 use SilverStripe\Reports\ReportAdmin;
 use SilverStripe\Security\Member;
+use SilverStripe\Security\CMSSecurity;
 use SilverStripe\Model\List\ArrayList;
 use SilverStripe\Admin\CMSBatchAction;
 use SilverStripe\Core\Environment;
@@ -234,6 +235,16 @@ class AdminLight extends Controller
     protected function init(): void
     {
         parent::init();
+        if (!Security::getCurrentUser() && $this->isApiRequest()) {
+            // Session expired: the client shows the CMS login dialog and repeats
+            // the request (classic ajax requests get the same answer).
+            $response = $this->json(['error' => 'Not logged in'], 403);
+            if (CMSSecurity::singleton()->enabled()) {
+                $response->addHeader('X-Reauthenticate', '1');
+            }
+            $this->setResponse($response);
+            return;
+        }
         if (!Security::getCurrentUser() || !CMSMenu::get_viewable_menu_items()) {
             Security::permissionFailure($this);
             return;
@@ -246,6 +257,12 @@ class AdminLight extends Controller
         if (!empty($member?->Locale)) {
             i18n::set_locale($member->Locale);
         }
+    }
+
+    /** A request to the JSON API (below <segment>/api). */
+    private function isApiRequest(): bool
+    {
+        return (bool) preg_match('#^[^/]+/api(/|$)#', (string) $this->getRequest()->getURL());
     }
 
     /**
@@ -312,6 +329,8 @@ class AdminLight extends Controller
             'securityID' => SecurityToken::inst()->getValue(),
             'siteTitle' => SiteConfig::current_site_config()->Title,
             'member' => Security::getCurrentUser()?->getName(),
+            // Lets the login dialog after a session expiry ask only for the password.
+            'tempID' => Security::getCurrentUser()?->TempIDHash,
             'locales' => $this->locales(),
             'locale' => $this->currentLocale(),
             'components' => $this->resourceMap(static::config()->get('components')),
