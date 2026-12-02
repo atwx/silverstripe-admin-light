@@ -97,6 +97,9 @@ function onPopState() {
   current.value = fromLocation();
 }
 
+// Also as the legacy property: some browsers only prompt for it.
+window.onbeforeunload = () => (section.value?.dirty ? 'You have unsaved changes.' : undefined);
+
 function onBeforeUnload(event) {
   if (section.value?.dirty) {
     event.preventDefault();
@@ -175,8 +178,10 @@ onBeforeUnmount(() => {
     <div class="toasts al-toasts" role="status" aria-live="polite">
       <div v-for="toast in toasts" :key="toast.id" class="toast" :class="`toast--${toast.type}`">
         <span class="toast__content">{{ toast.text }}</span>
-        <!-- "toast__action": class of the classic toast buttons (Behat). -->
-        <button v-for="action in toast.actions" :key="action.label" type="button" class="toast__action" @click="dismissToast(toast.id); action.run()">{{ action.label }}</button>
+        <!-- "toast__actions/toast__action": classes of the classic toast buttons (Behat). -->
+        <span v-if="toast.actions?.length" class="toast__actions">
+          <button v-for="action in toast.actions" :key="action.label" type="button" class="toast__action" @click="dismissToast(toast.id); action.run()">{{ action.label }}</button>
+        </span>
         <button type="button" class="toast__close" aria-label="Close" @click="dismissToast(toast.id)">×</button>
       </div>
     </div>

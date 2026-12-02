@@ -257,10 +257,21 @@ function setSort(value) {
   load();
 }
 
-function setPage(value) {
+async function setPage(value) {
   page.value = Math.min(Math.max(1, value), pageCount.value);
   resetRoving();
-  load();
+  await load();
+  // Like the classic gallery: focus moves to the new page's content (the
+  // first tile, or the table as a whole).
+  await nextTick();
+  if (view.value === 'grid') {
+    const first = navKeys.value[0];
+    if (first) {
+      focusKey(first);
+    }
+  } else {
+    galleryEl.value?.focus();
+  }
 }
 
 // Search
@@ -526,7 +537,8 @@ function onDragMove(event) {
       return;
     }
     const { item } = dragStart;
-    drag.ids = selected.value.includes(item.id) ? [...selected.value] : [item.id];
+    // The dragged item takes the selection with it.
+    drag.ids = [...new Set([...selected.value, item.id])];
     drag.label = drag.ids.length > 1 ? `${drag.ids.length} items` : item.title;
     drag.active = true;
   }
@@ -976,6 +988,7 @@ function statusOf(item) {
           v-else-if="items.length || uploads.length"
           ref="galleryEl"
           class="al-files__table gallery__table"
+          tabindex="-1"
           role="grid"
           aria-multiselectable="true"
           :aria-label="crumbs.length ? `Content of ${crumbs[crumbs.length - 1].title}` : 'Files'"

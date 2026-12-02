@@ -77,8 +77,9 @@ function removeFile(id) {
 
 function change(id) {
   replacing.value = id;
-  // Like the classic field: the field's folder, with the file in the panel.
-  browse(data.folderId ?? 0, id);
+  // Like the classic field: the folder last browsed (else the field's), with
+  // the file in the panel.
+  browse(lastFolder.value ?? data.folderId ?? 0, id);
 }
 
 async function onUpload(event) {
