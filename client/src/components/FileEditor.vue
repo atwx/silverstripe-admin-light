@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { get, post, showToast } from '../api.js';
+import { get, post, showToast, upload } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
 import UnsavedNotice from './UnsavedNotice.vue';
@@ -27,14 +27,20 @@ provideFormState(form);
 const record = computed(() => payload.value?.record || null);
 provide('fileRecord', record);
 const formId = computed(() => payload.value?.formId || 'Form_fileEditForm');
-const dirty = computed(() => form.dirty.value);
+const dirty = computed(() => form.dirty.value || !!replaced.value);
 defineExpose({ dirty, reload: () => load(false) });
 
 const actions = computed(() => payload.value?.actions || []);
 const save = computed(() => actions.value.find((a) => a.name === 'save'));
 const publish = computed(() => actions.value.find((a) => a.name === 'publish'));
 // Image editing and file replacement have no light UI yet.
-const menu = computed(() => actions.value.filter((a) => a.group && ['unpublish', 'delete'].includes(a.name)));
+const menu = computed(() => actions.value.filter((a) => a.group && ['replacefile', 'unpublish', 'delete'].includes(a.name)));
+const canReplace = computed(() => actions.value.some((a) => a.name === 'replacefile'));
+// A replacement upload (AssetAdmin's tuple), saved into the record with the next save.
+const replaced = ref(null);
+const replaceMessage = ref(null);
+const replaceInput = ref(null);
+let nameBefore = null;
 const isPublished = computed(() => !!record.value?.published && !record.value?.modified);
 const status = computed(() => {
   if (!record.value || record.value.type === 'folder') return null;
@@ -45,6 +51,11 @@ const status = computed(() => {
 
 function apply(data) {
   payload.value = data;
+  replaced.value = null;
+  nameBefore = null;
+  if (!data.errors) {
+    replaceMessage.value = null;
+  }
   form.apply(data);
   error.value = form.generalError.value;
   loadKey.value++;
@@ -74,13 +85,23 @@ async function run(action) {
     emit('delete', record.value);
     return;
   }
+  if (action === 'replacefile') {
+    replaceInput.value?.click();
+    return;
+  }
   if (action === 'unpublish' && !window.confirm(`Are you sure you want to unpublish this ${record.value.type === 'folder' ? 'folder' : 'file'}? It will no longer be available on the published site.`)) {
     return;
   }
   busy.value = action;
   error.value = '';
   try {
-    const data = await post(`/assets/file/${props.id}`, form.payload({ _action: action }, formEl.value));
+    const values = form.payload({ _action: action }, formEl.value);
+    if (replaced.value) {
+      const { Filename, Hash, Variant } = replaced.value;
+      Object.assign(values, { FileFilename: Filename, FileHash: Hash, FileVariant: Variant || '' });
+      values._fields = [...values._fields, 'FileFilename', 'FileHash', 'FileVariant'];
+    }
+    const data = await post(`/assets/file/${props.id}`, values);
     apply(data);
     if (!data.errors) {
       showToast(data.toast, 'success');
@@ -90,6 +111,56 @@ async function run(action) {
     error.value = e.message;
   } finally {
     busy.value = '';
+  }
+}
+
+function extension(name) {
+  return String(name || '').split('.').pop().toLowerCase();
+}
+
+/** Upload new content for this file; it replaces the file on save. */
+async function onReplace(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) {
+    return;
+  }
+  const current = form.values.Name || record.value?.name || '';
+  if (extension(file.name) !== extension(current)
+    && !window.confirm('Are you sure you want to replace this file with a file of a different type? The file name will change.')) {
+    return;
+  }
+  busy.value = 'replacefile';
+  replaceMessage.value = null;
+  const formData = new FormData();
+  formData.append('Upload', file);
+  formData.append('ID', String(props.id));
+  formData.append('Name', current);
+  try {
+    const { tuple } = await upload('/assets/replace', formData);
+    if (!replaced.value) {
+      nameBefore = form.values.Name;
+    }
+    replaced.value = tuple;
+    form.values.Name = tuple.Name;
+    replaceMessage.value = { type: 'success', text: 'Upload successful, the file will be replaced when you Save.' };
+  } catch (e) {
+    replaceMessage.value = { type: 'error', text: e.message };
+  } finally {
+    busy.value = '';
+  }
+}
+
+function undoReplace() {
+  // An error message only goes away; a successful upload is discarded.
+  replaceMessage.value = null;
+  if (!replaced.value) {
+    return;
+  }
+  replaced.value = null;
+  if (nameBefore !== null) {
+    form.values.Name = nameBefore;
+    nameBefore = null;
   }
 }
 
@@ -131,6 +202,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     <template v-if="payload">
       <div v-if="record.type !== 'folder'" class="al-file-editor__preview">
+        <!-- "dz-input-PreviewImage": the classic replace dropzone's input (Behat attaches files to it). -->
+        <input v-if="canReplace" ref="replaceInput" type="file" class="al-visually-hidden dz-hidden-input dz-input-PreviewImage" tabindex="-1" aria-hidden="true" @change="onReplace">
+        <!-- "preview-image-field__message…": classes of the classic replace message (Behat). -->
+        <div v-if="replaceMessage" class="al-file-editor__replace preview-image-field__message" :class="`preview-image-field__message--${replaceMessage.type}`" :role="replaceMessage.type === 'error' ? 'alert' : 'status'">
+          <span>{{ replaceMessage.text }}</span>
+          <button type="button" class="al-btn al-btn--small al-btn--quiet preview-image-field__message-button" @click="undoReplace">{{ replaceMessage.type === 'error' ? 'Dismiss' : 'Undo' }}</button>
+        </div>
         <a v-if="record.url" :href="record.url" target="_blank" rel="noopener" class="al-file-editor__preview-link">
           <img v-if="record.category === 'image'" :src="record.url" alt="">
           <span v-else class="al-file-editor__ext" aria-hidden="true">{{ (record.extension || '').toUpperCase() }}</span>

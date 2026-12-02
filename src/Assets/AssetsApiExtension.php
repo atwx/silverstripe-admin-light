@@ -31,6 +31,7 @@ use SilverStripe\Versioned\Versioned;
  *   POST api/assets/file/<id> _action=save|publish|unpublish|delete
  *   POST api/assets/create-folder Name, ParentID
  *   POST api/assets/upload    Upload (file), ParentID
+ *   POST api/assets/replace   Upload (file), ID, Name: new content for a file, applied on save
  *   POST api/assets/bulk      _action=delete|publish|unpublish|move, ids[], folderID
  *   GET  api/assets/folders   all folders (move targets)
  *   GET  api/assets/history/<id>[?Version=N]  versions of a file, or one version's form
@@ -44,6 +45,7 @@ class AssetsApiExtension extends Extension
         'apiAssetFile',
         'apiAssetCreateFolder',
         'apiAssetUpload',
+        'apiAssetReplace',
         'apiAssetBulk',
         'apiAssetFolders',
         'apiAssetHistory',
@@ -54,6 +56,7 @@ class AssetsApiExtension extends Extension
         'api/assets/file/$ID!' => 'apiAssetFile',
         'api/assets/create-folder' => 'apiAssetCreateFolder',
         'api/assets/upload' => 'apiAssetUpload',
+        'api/assets/replace' => 'apiAssetReplace',
         'api/assets/bulk' => 'apiAssetBulk',
         'api/assets/folders' => 'apiAssetFolders',
         'api/assets/history/$ID!' => 'apiAssetHistory',
@@ -197,6 +200,29 @@ class AssetsApiExtension extends Extension
         }
         $data = json_decode((string) $response->getBody(), true) ?: [];
         return $this->owner->json(['file' => $data[0] ?? null]);
+    }
+
+    /**
+     * AssetAdmin::apiUploadFile() with this request: stores the upload and
+     * returns its tuple (Filename, Hash, Variant, Name), which the edit form
+     * saves into the record.
+     */
+    public function apiAssetReplace(HTTPRequest $request): HTTPResponse
+    {
+        if (!$request->isPOST()) {
+            return $this->owner->json(['error' => 'Upload failed'], 400);
+        }
+        $file = File::get()->byID((int) $request->postVar('ID'));
+        if (!$file || !$file->canEdit()) {
+            return $this->owner->json(['error' => 'You do not have permission to replace this file'], 403);
+        }
+        $admin = $this->assetAdmin($request);
+        try {
+            $response = $admin->apiUploadFile($request);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        return $this->owner->json(['tuple' => json_decode((string) $response->getBody(), true) ?: null]);
     }
 
     /**
