@@ -38,6 +38,15 @@ Atwx\AdminLight\Forms\SchemaBuilder:
     - Atwx\AdminLight\Forms\GridFieldTableExtension
 
 ---
+Name: adminlight-assets
+Only:
+  moduleexists: silverstripe/asset-admin
+---
+Atwx\AdminLight\Control\AdminLight:
+  extensions:
+    - Atwx\AdminLight\Assets\AssetsApiExtension
+
+---
 Name: adminlight-elemental
 Only:
   moduleexists: dnadesign/silverstripe-elemental

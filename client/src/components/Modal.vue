@@ -48,17 +48,19 @@ onBeforeUnmount(() => dialog.value?.open && dialog.value.close());
     <dialog
       ref="dialog"
       class="al-modal"
+      role="dialog"
       :style="{ '--al-modal-width': width }"
       :aria-label="title || undefined"
       @cancel="onCancel"
       @mousedown="onBackdrop"
     >
-      <div v-if="open" class="al-modal__box">
-        <header class="al-modal__head">
-          <h2 class="al-modal__title">{{ title }}</h2>
-          <button type="button" class="al-modal__close" aria-label="Close" @click="emit('close')">×</button>
+      <!-- modal-dialog/-header/-title/-body, btn-close: classes of the classic (Bootstrap) modals, which Behat steps look for. -->
+      <div v-if="open" class="al-modal__box modal-dialog">
+        <header class="al-modal__head modal-header">
+          <h2 class="al-modal__title modal-title">{{ title }}</h2>
+          <button type="button" class="al-modal__close btn-close" aria-label="Close" @click="emit('close')">×</button>
         </header>
-        <div class="al-modal__body"><slot /></div>
+        <div class="al-modal__body modal-body"><slot /></div>
         <footer v-if="$slots.actions" class="al-modal__actions"><slot name="actions" /></footer>
       </div>
     </dialog>

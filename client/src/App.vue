@@ -5,6 +5,7 @@ import PagesSection from './sections/PagesSection.vue';
 import FormSection from './sections/FormSection.vue';
 import ModelSection from './sections/ModelSection.vue';
 import ReportSection from './sections/ReportSection.vue';
+import FilesSection from './sections/FilesSection.vue';
 
 const section = ref(null);
 // Path below the admin base, e.g. "security/users/EditForm/field/users/item/3".
@@ -163,6 +164,7 @@ onBeforeUnmount(() => {
       <PagesSection v-if="menuItem?.kind === 'pages'" ref="section" />
       <FormSection v-else-if="menuItem?.kind === 'form'" :key="menuItem.segment" ref="section" :segment="menuItem.segment" />
       <ModelSection v-else-if="menuItem?.kind === 'model'" :key="menuItem.segment" ref="section" :path="route" />
+      <FilesSection v-else-if="menuItem?.kind === 'files'" :key="menuItem.segment" ref="section" :path="route" />
       <ReportSection v-else-if="menuItem?.kind === 'report'" :key="menuItem.segment" ref="section" :path="route" />
       <p v-else class="al-empty">This section is not available.</p>
     </main>
@@ -170,6 +172,8 @@ onBeforeUnmount(() => {
     <div class="toasts al-toasts" role="status" aria-live="polite">
       <div v-for="toast in toasts" :key="toast.id" class="toast" :class="`toast--${toast.type}`">
         <span class="toast__content">{{ toast.text }}</span>
+        <!-- "toast__action": class of the classic toast buttons (Behat). -->
+        <button v-for="action in toast.actions" :key="action.label" type="button" class="toast__action" @click="dismissToast(toast.id); action.run()">{{ action.label }}</button>
         <button type="button" class="toast__close" aria-label="Close" @click="dismissToast(toast.id)">×</button>
       </div>
     </div>

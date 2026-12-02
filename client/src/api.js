@@ -232,12 +232,17 @@ export function dismissToast(id) {
   }
 }
 
-export function showToast(text, type = 'success') {
+/**
+ * @param {string} text
+ * @param {string} [type] success, error, info
+ * @param {{label: string, run: Function}[]} [actions] buttons in the toast (e.g. "Go to folder")
+ */
+export function showToast(text, type = 'success', actions = []) {
   if (!text) {
     return;
   }
   const id = ++toastSeq;
-  toasts.push({ id, text, type });
+  toasts.push({ id, text, type, actions });
   setTimeout(() => dismissToast(id), 8000);
 }
 

@@ -99,6 +99,7 @@ class AdminLight extends Controller
         'pages' => 'pages',
     ];
 
+    private const ASSET_ADMIN = 'SilverStripe\\AssetAdmin\\Controller\\AssetAdmin';
     private const ARCHIVE_ADMIN = 'SilverStripe\\VersionedAdmin\\ArchiveAdmin';
 
     /** Path segment of the archive's "Other" tab (?others=1 in the classic admin). */
@@ -221,6 +222,8 @@ class AdminLight extends Controller
             'pages' => count($parts) === 1 || (bool) preg_match('#^pages/(edit/show/\d+|add)$#', $path),
             'form' => count($parts) === 1,
             // Report list and one report: <segment>[/show/<Report-Class>]
+            // Folder and file: assets[/show/<folder>[/edit/<file>]]
+            'files' => count($parts) === 1 || (bool) preg_match('#^[\w-]+/show/\d+(/edit/\d+)?$#', $path),
             'report' => count($parts) === 1 || (bool) preg_match('#^[\w-]+/show/[\w-]+$#', $path),
             // List and record forms: <segment>[/<tab>][/EditForm/field/<grid>/item/<id>[/ItemEditForm/field/…]][/edit]
             'model' => (bool) preg_match('#^[\w-]+(/(?!EditForm/)[\w-]+)?((/(EditForm|ItemEditForm)/field/[\w-]+/item/(\d+|new))+(/edit)?)?$#', $path),
@@ -607,6 +610,7 @@ class AdminLight extends Controller
         $class = $this->sectionClass($segment);
         return match (true) {
             $class === null => null,
+            is_a($class, self::ASSET_ADMIN, true) => 'files',
             is_a($class, SingleRecordAdmin::class, true) => 'form',
             is_a($class, ReportAdmin::class, true) => 'report',
             is_a($class, ModelAdmin::class, true) => 'model',
@@ -637,7 +641,7 @@ class AdminLight extends Controller
      *
      * @return list<array{name: string, title: string, primary: bool, disabled: bool, group: ?string}>
      */
-    protected function formActions(Form $form): array
+    public function formActions(Form $form): array
     {
         $actions = [];
         $collect = function (iterable $fields, ?string $group) use (&$collect, &$actions): void {
@@ -656,7 +660,8 @@ class AdminLight extends Controller
                     // Actions in a popover or an action menu tab ("More options",
                     // versioned records) stay together in a menu.
                     $menu = match (true) {
-                        $field instanceof PopoverField => 'More options',
+                        // The popover's tooltip names it ("Other actions" in the file editor).
+                        $field instanceof PopoverField => (string) ($field->getButtonTooltip() ?: 'More options'),
                         $field instanceof Tab => (string) $field->Title() ?: 'More options',
                         default => $group,
                     };

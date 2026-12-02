@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Atwx\AdminLight\Assets;
+
+use Atwx\AdminLight\Control\AdminLight;
+use SilverStripe\AssetAdmin\Controller\AssetAdmin;
+use SilverStripe\AssetAdmin\Controller\AssetAdminOpen;
+use SilverStripe\Assets\File;
+use SilverStripe\Assets\Folder;
+use SilverStripe\Control\HTTPRequest;
+use SilverStripe\Control\HTTPResponse;
+use SilverStripe\Control\HTTPResponse_Exception;
+use SilverStripe\Core\Extension;
+use SilverStripe\Core\Injector\Injector;
+use SilverStripe\Forms\Form;
+use SilverStripe\Forms\FormSchema;
+use SilverStripe\ORM\ValidationException;
+use SilverStripe\Security\SecurityToken;
+use SilverStripe\Versioned\Versioned;
+
+/**
+ * The Files section of the light admin. The work is done by the classic
+ * controllers: AssetAdminOpen lists folders, AssetAdmin builds the file forms
+ * (FormFactory) and runs their actions and its JSON endpoints.
+ *
+ *   GET  api/assets/folder/<id>?page=&sort=&filter[...]  folder, breadcrumbs, children
+ *   GET  api/assets/file/<id>                         edit form of a file or folder
+ *   POST api/assets/file/<id> _action=save|publish|unpublish|delete
+ *   POST api/assets/create-folder Name, ParentID
+ *   POST api/assets/upload    Upload (file), ParentID
+ *   POST api/assets/bulk      _action=delete|publish|unpublish|move, ids[], folderID
+ *   GET  api/assets/folders   all folders (move targets)
+ *
+ * @extends Extension<AdminLight>
+ */
+class AssetsApiExtension extends Extension
+{
+    private static array $allowed_actions = [
+        'apiAssetFolder',
+        'apiAssetFile',
+        'apiAssetCreateFolder',
+        'apiAssetUpload',
+        'apiAssetBulk',
+        'apiAssetFolders',
+    ];
+
+    private static array $url_handlers = [
+        'api/assets/folder/$ID' => 'apiAssetFolder',
+        'api/assets/file/$ID!' => 'apiAssetFile',
+        'api/assets/create-folder' => 'apiAssetCreateFolder',
+        'api/assets/upload' => 'apiAssetUpload',
+        'api/assets/bulk' => 'apiAssetBulk',
+        'api/assets/folders' => 'apiAssetFolders',
+    ];
+
+    public function apiAssetFolder(HTTPRequest $request): HTTPResponse
+    {
+        $id = (int) $request->param('ID');
+        $folder = $id ? Folder::get()->byID($id) : null;
+        if ($id && (!$folder || !$folder->canView())) {
+            return $this->owner->json(['error' => 'Folder not found'], 404);
+        }
+        $open = Injector::inst()->create(AssetAdminOpen::class);
+        $inner = new HTTPRequest('GET', 'api/read/' . $id, $request->getVars());
+        $inner->setRouteParams(['ID' => (string) $id]);
+        $inner->setSession($request->getSession());
+        $open->setRequest($inner);
+        try {
+            $response = $open->apiRead($inner);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        $data = json_decode((string) $response->getBody(), true) ?: [];
+        $data['id'] = $id;
+        $data['title'] = $folder?->Title;
+        $data['parentId'] = $folder ? (int) $folder->ParentID : null;
+        $data['canCreate'] = (bool) Folder::singleton()->canCreate(null, ['Parent' => $folder]);
+        $data['canUpload'] = (bool) File::singleton()->canCreate(null, ['Parent' => $folder]);
+        $data['canEdit'] = $folder ? (bool) $folder->canEdit() : true;
+        $data['pageSize'] = (int) AssetAdminOpen::config()->get('page_length');
+        $data['versioned'] = File::singleton()->hasExtension(Versioned::class);
+        return $this->owner->json($data);
+    }
+
+    public function apiAssetFile(HTTPRequest $request): HTTPResponse
+    {
+        $id = (int) $request->param('ID');
+        $admin = $this->assetAdmin($request);
+        try {
+            $form = $admin->getFileEditForm($id);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        // The editor shows the preview and title from the record data itself.
+        $form->Fields()->removeByName(['PreviewImage', 'AssetEditorHeaderFieldGroup']);
+        if (!$request->isPOST()) {
+            return $this->owner->json($this->filePayload($admin, $form));
+        }
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->owner->json(['error' => 'Session expired, please reload'], 400);
+        }
+        /** @var File $record */
+        $record = $form->getRecord();
+        $action = (string) $request->postVar('_action');
+        $known = array_column($this->owner->formActions($form), 'name');
+        if (!in_array($action, $known, true) || !in_array($action, ['save', 'publish', 'unpublish', 'delete'], true)) {
+            return $this->owner->json(['error' => 'Unknown action'], 400);
+        }
+        $name = $record instanceof Folder ? 'folder' : 'file';
+
+        if ($action === 'delete') {
+            if (!$record->canDelete()) {
+                return $this->owner->json(['error' => 'You do not have permission to delete this ' . $name], 403);
+            }
+            $parentId = (int) $record->ParentID;
+            $record->hasExtension(Versioned::class) ? $record->doArchive() : $record->delete();
+            return $this->owner->json(['deleted' => true, 'parentId' => $parentId, 'toast' => '1 folders/files were successfully deleted.']);
+        }
+
+        if ($action !== 'unpublish') {
+            $submitted = array_filter((array) $request->postVar('_fields'), 'is_string');
+            $editable = [];
+            foreach ($form->Fields()->dataFields() as $fieldName => $field) {
+                if (in_array($fieldName, $submitted, true) && !$field->isReadonly() && !$field->isDisabled()) {
+                    $editable[] = $fieldName;
+                }
+            }
+            $form->loadDataFrom($request->postVars(), Form::MERGE_CLEAR_MISSING | Form::MERGE_AS_SUBMITTED_VALUE, $editable);
+            $result = $form->validate();
+            if (!$result->isValid()) {
+                return $this->owner->json(['errors' => FormSchema::singleton()->getErrors($result)] + $this->filePayload($admin, $form), 422);
+            }
+        }
+        try {
+            $admin->$action($form->getData(), $form);
+        } catch (ValidationException $e) {
+            return $this->owner->json(['errors' => FormSchema::singleton()->getErrors($e->getResult())] + $this->filePayload($admin, $form), 422);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        $fresh = $admin->getFileEditForm($id);
+        $fresh->Fields()->removeByName(['PreviewImage', 'AssetEditorHeaderFieldGroup']);
+        $title = (string) $fresh->getRecord()?->Title;
+        $toast = match ($action) {
+            'publish' => sprintf('Published %s "%s"', $name, $title),
+            'unpublish' => sprintf('Unpublished %s "%s"', $name, $title),
+            default => sprintf('Saved %s "%s"', $name, $title),
+        };
+        return $this->owner->json(['toast' => $toast] + $this->filePayload($admin, $fresh));
+    }
+
+    public function apiAssetCreateFolder(HTTPRequest $request): HTTPResponse
+    {
+        if (!$request->isPOST() || !SecurityToken::inst()->checkRequest($request)) {
+            return $this->owner->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $admin = $this->assetAdmin($request);
+        $parentId = (int) $request->postVar('ParentID');
+        $form = $admin->getFolderCreateForm($parentId);
+        $form->loadDataFrom(['Name' => (string) $request->postVar('Name'), 'ParentID' => $parentId]);
+        $result = $form->validate();
+        if (!$result->isValid()) {
+            return $this->owner->json(['errors' => FormSchema::singleton()->getErrors($result)], 422);
+        }
+        try {
+            $response = $admin->createfolder($form->getData(), $form);
+        } catch (\InvalidArgumentException $e) {
+            return $this->owner->json(['error' => 'You do not have permission to create a folder here'], 403);
+        } catch (ValidationException $e) {
+            return $this->owner->json(['errors' => FormSchema::singleton()->getErrors($e->getResult())], 422);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        $data = json_decode((string) $response->getBody(), true) ?: [];
+        return $this->owner->json(['record' => $data['record'] ?? null]);
+    }
+
+    /**
+     * AssetAdmin::apiCreateFile() with this request (Upload, ParentID, SecurityID).
+     */
+    public function apiAssetUpload(HTTPRequest $request): HTTPResponse
+    {
+        if (!$request->isPOST()) {
+            return $this->owner->json(['error' => 'Upload failed'], 400);
+        }
+        $admin = $this->assetAdmin($request);
+        try {
+            $response = $admin->apiCreateFile($request);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        $data = json_decode((string) $response->getBody(), true) ?: [];
+        return $this->owner->json(['file' => $data[0] ?? null]);
+    }
+
+    /**
+     * The JSON endpoints of AssetAdmin for several files at once.
+     */
+    public function apiAssetBulk(HTTPRequest $request): HTTPResponse
+    {
+        $action = (string) $request->postVar('_action');
+        $method = ['delete' => 'apiDelete', 'publish' => 'apiPublish', 'unpublish' => 'apiUnpublish', 'move' => 'apiMove'][$action] ?? null;
+        if (!$request->isPOST() || !$method) {
+            return $this->owner->json(['error' => 'Unknown action'], 400);
+        }
+        if (!SecurityToken::inst()->checkRequest($request)) {
+            return $this->owner->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $ids = array_values(array_map('intval', array_filter((array) $request->postVar('ids'), 'is_numeric')));
+        $body = ['ids' => $ids];
+        $folder = null;
+        if ($action === 'move') {
+            $body['folderID'] = (int) $request->postVar('folderID');
+            $folder = $body['folderID'] ? Folder::get()->byID($body['folderID']) : null;
+        }
+        // Publishing skips folders (AssetAdmin::getFilesByIDs() with $includeFolders false).
+        $count = $action === 'publish' || $action === 'unpublish'
+            ? File::get()->filter('ID', $ids ?: [0])->exclude('ClassName', Folder::class)->count()
+            : count($ids);
+        $inner = new HTTPRequest('POST', 'api/' . $action, [], [], json_encode($body));
+        $inner->addHeader('X-SecurityID', SecurityToken::inst()->getValue());
+        $inner->addHeader('Content-Type', 'application/json');
+        $inner->setSession($request->getSession());
+        $admin = $this->assetAdmin($inner);
+        try {
+            $admin->$method($inner);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        // Wording of the classic bulk actions.
+        $toast = match ($action) {
+            'delete' => sprintf('%s folders/files were successfully deleted.', $count),
+            'publish' => sprintf('%s folders/files were successfully published.', $count),
+            'unpublish' => sprintf('%s folders/files were successfully unpublished.', $count),
+            'move' => sprintf('Moved %s item(s) to %s', $count, $folder ? $folder->Title : 'Files'),
+        };
+        return $this->owner->json(['toast' => $toast, 'folderID' => $body['folderID'] ?? null]);
+    }
+
+    public function apiAssetFolders(HTTPRequest $request): HTTPResponse
+    {
+        $folders = [];
+        foreach (Folder::get()->sort('FileFilename', 'ASC')->limit(2000) as $folder) {
+            if ($folder->canView()) {
+                $folders[] = ['id' => (int) $folder->ID, 'title' => (string) $folder->Title, 'path' => (string) $folder->getFilename(), 'canEdit' => (bool) $folder->canEdit()];
+            }
+        }
+        return $this->owner->json(['folders' => $folders]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function filePayload(AssetAdmin $admin, Form $form): array
+    {
+        /** @var File $record */
+        $record = $form->getRecord();
+        return [
+            'record' => $admin->getObjectFromData($record) + [
+                'type' => $record instanceof Folder ? 'folder' : 'file',
+                'parentId' => (int) $record->ParentID,
+                'url' => $record instanceof Folder ? null : $record->getURL(),
+                'canEdit' => (bool) $record->canEdit(),
+            ],
+            'formId' => $form->FormName(),
+            'actions' => $this->owner->formActions($form),
+            'fields' => $this->owner->schema($form),
+        ];
+    }
+
+    private function assetAdmin(HTTPRequest $request): AssetAdmin
+    {
+        /** @var AssetAdmin $admin */
+        $admin = Injector::inst()->create(AssetAdmin::class);
+        $admin->setRequest($request);
+        // AssetAdmin::canView() allows its API to JSON requests only.
+        $request->addHeader('Accept', 'application/json');
+        (fn () => $this->doInit())->call($admin);
+        return $admin;
+    }
+
+    /**
+     * A jsonError() of the classic controllers as a light error response.
+     */
+    private function error(HTTPResponse $response): HTTPResponse
+    {
+        $body = json_decode((string) $response->getBody(), true);
+        $message = $body['errors'][0]['value'] ?? $body['message'] ?? null;
+        if (!is_string($message) || $message === '') {
+            $message = $response->getStatusDescription() ?: 'Request failed';
+        }
+        return $this->owner->json(['error' => $message], $response->getStatusCode() ?: 400);
+    }
+}
