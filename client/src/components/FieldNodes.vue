@@ -127,7 +127,8 @@ async function onTabKeydown(event, set) {
     </fieldset>
     <!-- "ui-accordion-header": class of the classic toggle header (Behat steps click it). -->
     <section v-else-if="node.kind === 'toggle'" class="al-toggle" :class="{ 'is-open': isOpen(node) }">
-      <h3 class="al-toggle__heading">
+      <!-- h2: directly below the page heading (h1). -->
+      <h2 class="al-toggle__heading">
         <button
           :id="`${node.id}_header`"
           type="button"
@@ -136,7 +137,7 @@ async function onTabKeydown(event, set) {
           :aria-controls="`${node.id}_body`"
           @click="openToggles[node.name] = !isOpen(node)"
         >{{ node.title }}</button>
-      </h3>
+      </h2>
       <div v-show="isOpen(node)" :id="`${node.id}_body`" class="al-toggle__body" @al-reveal="openToggles[node.name] = true">
         <FieldNodes :nodes="node.children" :depth="depth + 1" />
       </div>
