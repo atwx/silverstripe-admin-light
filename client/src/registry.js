@@ -4,6 +4,7 @@ import * as builtin from './fields/builtin.js';
 import SudoMode from './fields/SudoMode.vue';
 import HistoryViewerField from './fields/HistoryViewerField.vue';
 import FileHistoryList from './fields/FileHistoryList.vue';
+import UsedOnTable from './fields/UsedOnTable.vue';
 
 /**
  * Field component lookup.
@@ -46,6 +47,7 @@ const byComponent = {
   HtmlReadonlyField: builtin.ReadonlyValue,
   LiteralField: builtin.LiteralBlock,
   HeaderField: builtin.HeaderBlock,
+  UsedOnTable,
 };
 
 const byType = {

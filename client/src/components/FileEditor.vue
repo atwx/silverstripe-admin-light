@@ -122,7 +122,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <h2 id="al-file-editor-title" ref="heading" class="al-file-editor__title" tabindex="-1">{{ record?.title || 'Loading…' }}</h2>
       <!-- "editor__status-flag": the classic draft/modified flag (Behat). -->
       <span v-if="record?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
-      <span v-if="status" class="al-badge editor__status-flag" :class="`al-badge--${status.toLowerCase()}`">{{ status }}</span>
+      <!-- Exactly this markup: the upstream Behat feature compares the rendered HTML. -->
+      <span v-if="status" class="editor__status-flag">{{ status }}</span>
       <button type="button" class="al-btn al-btn--small al-btn--quiet al-file-editor__close" aria-label="Close" title="Close" @click="close">×</button>
     </header>
 
