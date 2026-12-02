@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { get, post, showToast } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
@@ -25,6 +25,7 @@ const form = useFormState();
 provideFormState(form);
 
 const record = computed(() => payload.value?.record || null);
+provide('fileRecord', record);
 const formId = computed(() => payload.value?.formId || 'Form_fileEditForm');
 const dirty = computed(() => form.dirty.value);
 defineExpose({ dirty, reload: () => load(false) });
@@ -116,9 +117,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 <template>
   <aside class="al-file-editor editor" :aria-busy="loading" aria-labelledby="al-file-editor-title">
-    <header class="al-file-editor__head">
+    <!-- "editor-header": classic class (Behat looks for the restricted access icon in it). -->
+    <header class="al-file-editor__head editor-header">
       <h2 id="al-file-editor-title" ref="heading" class="al-file-editor__title" tabindex="-1">{{ record?.title || 'Loading…' }}</h2>
       <!-- "editor__status-flag": the classic draft/modified flag (Behat). -->
+      <span v-if="record?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
       <span v-if="status" class="al-badge editor__status-flag" :class="`al-badge--${status.toLowerCase()}`">{{ status }}</span>
       <button type="button" class="al-btn al-btn--small al-btn--quiet al-file-editor__close" aria-label="Close" title="Close" @click="close">×</button>
     </header>

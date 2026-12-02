@@ -88,9 +88,9 @@ const crumbs = computed(() => {
     return [];
   }
   const list = [{ id: 0, title: 'Files' }];
-  (folder.value.ancestors || []).forEach((item) => list.push({ id: item.id, title: item.title }));
+  (folder.value.ancestors || []).forEach((item) => list.push({ id: item.id, title: item.title, restricted: item.hasRestrictedAccess }));
   if (folderId.value) {
-    list.push({ id: folderId.value, title: folder.value.title });
+    list.push({ id: folderId.value, title: folder.value.title, restricted: folder.value.hasRestrictedAccess });
   }
   return list;
 });
@@ -424,13 +424,14 @@ function statusOf(item) {
         <nav class="al-breadcrumbs breadcrumbs-wrapper" aria-label="Breadcrumbs">
           <ol>
             <li v-for="(crumb, index) in crumbs.slice(0, -1)" :key="crumb.id" class="breadcrumb__item">
-              <a class="breadcrumb__item-title" :href="adminLink(folderPath(crumb.id))" @click="go(folderPath(crumb.id), $event)">{{ crumb.title }}</a>
+              <a class="breadcrumb__item-title" :href="adminLink(folderPath(crumb.id))" @click="go(folderPath(crumb.id), $event)">{{ crumb.title }}<span v-if="crumb.restricted" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></a>
             </li>
           </ol>
         </nav>
         <div class="al-editor__title">
-          <a v-if="folderId" :href="adminLink(folderPath(folder?.parentId || 0))" class="al-btn al-btn--small gallery__back" aria-label="Back to the parent folder" title="Back to the parent folder" @click="go(folderPath(folder?.parentId || 0), $event)">←</a>
-          <h1>{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}</h1>
+          <button v-if="folderId" type="button" class="al-btn al-btn--small gallery__back" aria-label="Navigate up a level" title="Navigate up a level" @click="navigate(folderPath(folder?.parentId || 0))">←</button>
+          <!-- The current folder ends the breadcrumbs ("breadcrumb__item-title", classic class). -->
+          <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
         </div>
         <div class="al-files__toolbar" role="toolbar" aria-label="Files">
           <button v-if="folder?.canCreate" type="button" class="al-btn" @click="startCreate">
@@ -445,7 +446,7 @@ function statusOf(item) {
           <button v-if="!searchOpen" type="button" class="al-btn" aria-label="Show search" title="Show search" @click="openSearch">
             <span class="al-btn__icon font-icon-search" aria-hidden="true"></span>Search
           </button>
-          <label class="al-files__sort">
+          <label class="al-files__sort gallery__sort">
             <span class="al-visually-hidden">Sort by</span>
             <select class="al-input" :value="sort" @change="setSort($event.target.value)">
               <option value="title,asc">Title A–Z</option>
@@ -455,8 +456,8 @@ function statusOf(item) {
             </select>
           </label>
           <div class="al-segments al-segments--small" role="group" aria-label="View">
-            <button type="button" :aria-pressed="view === 'grid'" :class="{ 'is-active': view === 'grid' }" @click="setView('grid')">Tiles</button>
-            <button type="button" :aria-pressed="view === 'table'" :class="{ 'is-active': view === 'table' }" @click="setView('table')">List</button>
+            <button type="button" title="Show as tiles" :aria-pressed="view === 'grid'" :class="{ 'is-active': view === 'grid' }" @click="setView('grid')">Tiles</button>
+            <button type="button" title="Show as table" :aria-pressed="view === 'table'" :class="{ 'is-active': view === 'table' }" @click="setView('table')">Table</button>
           </div>
         </div>
 
@@ -532,7 +533,7 @@ function statusOf(item) {
         <p v-else-if="folder && !items.length && !uploads.length" class="al-empty">No items found</p>
 
         <!-- Tiles -->
-        <div v-if="view === 'grid'" class="al-files__grid gallery__main">
+        <div v-if="view === 'grid'" class="al-files__grid gallery__main gallery__main-view--tile">
           <div v-if="folders.length" class="al-files__tiles gallery__folders">
             <div
               v-for="item in folders"
@@ -546,6 +547,7 @@ function statusOf(item) {
                 <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
               </button>
               <div :id="`item-title-${item.id}`" class="gallery-item__title" @click="open(item)">{{ item.title }}</div>
+              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
             </div>
           </div>
           <div v-if="files.length || uploads.length" class="al-files__tiles gallery__files">
@@ -569,6 +571,7 @@ function statusOf(item) {
                 <span v-else class="gallery-item__thumb gallery-item__thumb--file" aria-hidden="true">{{ (item.extension || '').toUpperCase() }}</span>
                 <span v-if="statusOf(item)" class="gallery-item__status file-status-icon" :class="`file-status-icon--${statusOf(item).key}`">{{ statusOf(item).title }}</span>
               </button>
+              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
               <div :id="`item-title-${item.id}`" class="gallery-item__title" @click="open(item)">{{ item.title }}</div>
             </div>
           </div>

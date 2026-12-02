@@ -3,6 +3,7 @@ import { boot } from './api.js';
 import * as builtin from './fields/builtin.js';
 import SudoMode from './fields/SudoMode.vue';
 import HistoryViewerField from './fields/HistoryViewerField.vue';
+import FileHistoryList from './fields/FileHistoryList.vue';
 
 /**
  * Field component lookup.
@@ -73,6 +74,9 @@ export function resolveField(field) {
     return { component: SudoMode, submit: false };
   }
   // The history of the record (also in readonly forms); no form data.
+  if ((field.classes || []).includes('SilverStripe\\AssetAdmin\\Forms\\HistoryListField')) {
+    return { component: FileHistoryList, submit: false };
+  }
   if ((field.classes || []).includes('SilverStripe\\VersionedAdmin\\Forms\\HistoryViewerField')) {
     return { component: HistoryViewerField, submit: false };
   }

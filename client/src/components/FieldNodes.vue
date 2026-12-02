@@ -75,12 +75,13 @@ async function onTabKeydown(event, set) {
 
 <template>
   <template v-for="node in nodes" :key="node.kind + ':' + (node.name || node.id)">
-    <div v-if="node.kind === 'tabset'" class="al-tabset">
+    <!-- The tab set's name as ID ("#Editor .nav-tabs": the file editor's tabs in Behat steps). -->
+    <div v-if="node.kind === 'tabset'" :id="node.name || null" class="al-tabset">
       <Teleport defer :to="headerTabs || 'body'" :disabled="!headerTabs || depth > 0">
       <!-- "ui-tabs-nav": class of the classic tab bars (Behat steps click tabs in it). -->
       <div
         v-if="node.tabs.length > 1"
-        class="al-tabs ui-tabs-nav"
+        class="al-tabs ui-tabs-nav nav-tabs"
         :class="depth === 0 && headerTabs ? 'cms-tabset-nav-primary' : 'panel'"
         role="tablist"
         @keydown="onTabKeydown($event, node)"

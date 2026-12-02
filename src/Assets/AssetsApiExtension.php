@@ -33,6 +33,7 @@ use SilverStripe\Versioned\Versioned;
  *   POST api/assets/upload    Upload (file), ParentID
  *   POST api/assets/bulk      _action=delete|publish|unpublish|move, ids[], folderID
  *   GET  api/assets/folders   all folders (move targets)
+ *   GET  api/assets/history/<id>[?Version=N]  versions of a file, or one version's form
  *
  * @extends Extension<AdminLight>
  */
@@ -45,6 +46,7 @@ class AssetsApiExtension extends Extension
         'apiAssetUpload',
         'apiAssetBulk',
         'apiAssetFolders',
+        'apiAssetHistory',
     ];
 
     private static array $url_handlers = [
@@ -54,6 +56,7 @@ class AssetsApiExtension extends Extension
         'api/assets/upload' => 'apiAssetUpload',
         'api/assets/bulk' => 'apiAssetBulk',
         'api/assets/folders' => 'apiAssetFolders',
+        'api/assets/history/$ID!' => 'apiAssetHistory',
     ];
 
     public function apiAssetFolder(HTTPRequest $request): HTTPResponse
@@ -238,6 +241,29 @@ class AssetsApiExtension extends Extension
             'move' => sprintf('Moved %s item(s) to %s', $count, $folder ? $folder->Title : 'Files'),
         };
         return $this->owner->json(['toast' => $toast, 'folderID' => $body['folderID'] ?? null]);
+    }
+
+    public function apiAssetHistory(HTTPRequest $request): HTTPResponse
+    {
+        $id = (int) $request->param('ID');
+        $version = (int) $request->getVar('Version');
+        try {
+            if ($version) {
+                $admin = $this->assetAdmin($request);
+                $form = $admin->getFileHistoryForm(['RecordID' => $id, 'RecordVersion' => $version]);
+                $form->Fields()->removeByName(['PreviewImage', 'AssetEditorHeaderFieldGroup']);
+                return $this->owner->json([
+                    'formId' => $form->FormName(),
+                    'fields' => SchemaBuilder::create([])->build($form->Fields()->makeReadonly()),
+                ]);
+            }
+            $inner = new HTTPRequest('GET', 'api/history', ['fileId' => (string) $id]);
+            $inner->setSession($request->getSession());
+            $response = $this->assetAdmin($inner)->apiHistory($inner);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        return $this->owner->json(['versions' => json_decode((string) $response->getBody(), true) ?: []]);
     }
 
     public function apiAssetFolders(HTTPRequest $request): HTTPResponse
