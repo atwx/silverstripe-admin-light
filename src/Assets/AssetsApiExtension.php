@@ -8,6 +8,7 @@ use Atwx\AdminLight\Control\AdminLight;
 use Atwx\AdminLight\Forms\SchemaBuilder;
 use SilverStripe\AssetAdmin\Controller\AssetAdmin;
 use SilverStripe\AssetAdmin\Controller\AssetAdminOpen;
+use SilverStripe\AssetAdmin\Model\ImageEditor;
 use SilverStripe\Assets\File;
 use SilverStripe\Assets\Folder;
 use SilverStripe\Control\HTTPRequest;
@@ -31,6 +32,7 @@ use SilverStripe\Versioned\Versioned;
  *   POST api/assets/file/<id> _action=save|publish|unpublish|delete
  *   POST api/assets/create-folder Name, ParentID
  *   POST api/assets/upload    Upload (file), ParentID
+ *   POST api/assets/edit-image JSON {fileId, flip, rotate, crop, resize, backupOriginal}
  *   POST api/assets/replace   Upload (file), ID, Name: new content for a file, applied on save
  *   POST api/assets/bulk      _action=delete|publish|unpublish|move, ids[], folderID
  *   GET  api/assets/folders   all folders (move targets)
@@ -46,6 +48,7 @@ class AssetsApiExtension extends Extension
         'apiAssetCreateFolder',
         'apiAssetUpload',
         'apiAssetReplace',
+        'apiAssetEditImage',
         'apiAssetBulk',
         'apiAssetFolders',
         'apiAssetHistory',
@@ -57,6 +60,7 @@ class AssetsApiExtension extends Extension
         'api/assets/create-folder' => 'apiAssetCreateFolder',
         'api/assets/upload' => 'apiAssetUpload',
         'api/assets/replace' => 'apiAssetReplace',
+        'api/assets/edit-image' => 'apiAssetEditImage',
         'api/assets/bulk' => 'apiAssetBulk',
         'api/assets/folders' => 'apiAssetFolders',
         'api/assets/history/$ID!' => 'apiAssetHistory',
@@ -226,6 +230,31 @@ class AssetsApiExtension extends Extension
     }
 
     /**
+     * AssetAdmin::apiEditImage() (ImageEditor: replaces the image's bytes,
+     * optionally backing up the original beside it).
+     */
+    public function apiAssetEditImage(HTTPRequest $request): HTTPResponse
+    {
+        if (!$request->isPOST() || !SecurityToken::inst()->checkRequest($request)) {
+            return $this->owner->json(['error' => 'Session expired, please reload'], 400);
+        }
+        $body = json_decode((string) $request->postVar('payload'), true);
+        if (!is_array($body)) {
+            return $this->owner->json(['error' => 'Invalid request'], 400);
+        }
+        $inner = new HTTPRequest('POST', 'api/editImage', [], [], json_encode($body));
+        $inner->addHeader('X-SecurityID', SecurityToken::inst()->getValue());
+        $inner->addHeader('Content-Type', 'application/json');
+        $inner->setSession($request->getSession());
+        try {
+            $response = $this->assetAdmin($inner)->apiEditImage($inner);
+        } catch (HTTPResponse_Exception $e) {
+            return $this->error($e->getResponse());
+        }
+        return $this->owner->json(['record' => json_decode((string) $response->getBody(), true) ?: null]);
+    }
+
+    /**
      * The JSON endpoints of AssetAdmin for several files at once.
      */
     public function apiAssetBulk(HTTPRequest $request): HTTPResponse
@@ -280,6 +309,7 @@ class AssetsApiExtension extends Extension
                 $form->Fields()->removeByName(['PreviewImage', 'AssetEditorHeaderFieldGroup']);
                 return $this->owner->json([
                     'formId' => $form->FormName(),
+            'backupOriginalByDefault' => (bool) ImageEditor::config()->get('backup_original_by_default'),
                     'fields' => SchemaBuilder::create([])->build($form->Fields()->makeReadonly()),
                 ]);
             }

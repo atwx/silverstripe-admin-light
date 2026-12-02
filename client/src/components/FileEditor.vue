@@ -4,6 +4,7 @@ import { get, post, showToast, upload } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
 import UnsavedNotice from './UnsavedNotice.vue';
+import ImageEditor from './ImageEditor.vue';
 
 /**
  * Edit form of a file or folder (AssetAdmin's fileEditForm, built by its
@@ -39,12 +40,13 @@ const actions = computed(() => payload.value?.actions || []);
 const save = computed(() => actions.value.find((a) => a.name === 'save'));
 const publish = computed(() => actions.value.find((a) => a.name === 'publish'));
 // Image editing and file replacement have no light UI yet.
-const menu = computed(() => actions.value.filter((a) => a.group && ['replacefile', 'unpublish', 'delete'].includes(a.name)));
+const menu = computed(() => actions.value.filter((a) => a.group && ['editimage', 'replacefile', 'unpublish', 'delete'].includes(a.name)));
 const canReplace = computed(() => actions.value.some((a) => a.name === 'replacefile'));
 // A replacement upload (AssetAdmin's tuple), saved into the record with the next save.
 const replaced = ref(null);
 const replaceMessage = ref(null);
 const replaceInput = ref(null);
+const editingImage = ref(false);
 let nameBefore = null;
 const isPublished = computed(() => !!record.value?.published && !record.value?.modified);
 const status = computed(() => {
@@ -89,6 +91,10 @@ async function run(action) {
   if (busy.value) return;
   if (action === 'delete') {
     emit('delete', record.value);
+    return;
+  }
+  if (action === 'editimage') {
+    editingImage.value = true;
     return;
   }
   if (action === 'replacefile') {
@@ -168,6 +174,13 @@ function undoReplace() {
     form.values.Name = nameBefore;
     nameBefore = null;
   }
+}
+
+async function onImageEdited() {
+  editingImage.value = false;
+  await load(false);
+  showToast(`Saved the edited image "${record.value?.title}" as draft`, 'success');
+  emit('saved', record.value);
 }
 
 function close() {
@@ -262,5 +275,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     </template>
     <p v-else-if="loading" class="al-empty">Loading…</p>
+    <ImageEditor
+      v-if="editingImage && record"
+      :record="record"
+      :backup-by-default="payload?.backupOriginalByDefault ?? true"
+      @close="editingImage = false"
+      @applied="onImageEdited"
+    />
   </aside>
 </template>
