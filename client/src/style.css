@@ -413,3 +413,4 @@ textarea.al-input { resize: vertical; }
 /* Reports */
 .al-report__filters { border: 1px solid var(--al-border); border-radius: var(--al-radius); padding: 12px 16px; margin-bottom: 16px; background: var(--al-surface); }
 .al-report__actions { display: flex; gap: 8px; margin-top: 8px; }
+a.al-btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
