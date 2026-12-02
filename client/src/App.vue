@@ -99,6 +99,8 @@ function onPopState() {
 function onBeforeUnload(event) {
   if (section.value?.dirty) {
     event.preventDefault();
+    // Older engines still need returnValue for the prompt.
+    event.returnValue = '';
   }
 }
 

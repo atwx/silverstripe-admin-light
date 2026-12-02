@@ -76,7 +76,8 @@ class AssetLinkFieldsExtension extends Extension
                     'multiple' => $multiple,
                     'folder' => $field->getFolderName(),
                     // The picker opens in the field's folder (if it exists yet).
-                    'folderId' => (int) Folder::find((string) $field->getFolderName())?->ID,
+                    // Created on demand like the classic field does (UploadField::getFolderID()).
+                    'folderId' => $field->isReadonly() ? 0 : (int) Folder::find_or_make((string) $field->getFolderName())?->ID,
                     'files' => array_values(array_map(fn (File $file): array => self::fileInfo($file), $files)),
                 ],
             ];

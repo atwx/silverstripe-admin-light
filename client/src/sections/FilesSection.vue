@@ -74,13 +74,13 @@ const searchOpen = ref(false);
 const advancedOpen = ref(false);
 const search = reactive({ name: '', appCategory: '', lastEditedFrom: '', lastEditedTo: '', currentFolderOnly: false });
 const applied = ref(null);
+// Keys of AssetAdminOpen's appCategory filter (File.app_categories, upper case).
 const CATEGORIES = [
-  ['archive', 'Archive'],
-  ['audio', 'Audio'],
-  ['document', 'Document'],
-  ['folder', 'Folder'],
-  ['image', 'Image'],
-  ['video', 'Video'],
+  ['ARCHIVE', 'Archive'],
+  ['AUDIO', 'Audio'],
+  ['DOCUMENT', 'Document'],
+  ['IMAGE', 'Image'],
+  ['VIDEO', 'Video'],
 ];
 const appliedTags = computed(() => {
   const tags = [];
@@ -125,6 +125,10 @@ const moreOpen = ref(false);
 
 function folderPath(id) {
   return id ? `${segment.value}/show/${id}` : segment.value;
+}
+/** A folder, keeping the file that is open in the editor (as the classic admin does). */
+function browsePath(id) {
+  return editId.value ? `${segment.value}/show/${id}/edit/${editId.value}` : folderPath(id);
 }
 function filePath(id, parent = folderId.value) {
   return `${segment.value}/show/${parent}/edit/${id}`;
@@ -183,7 +187,7 @@ function go(path, event) {
 
 function open(item) {
   if (item.type === 'folder') {
-    goTo(folderPath(item.id));
+    goTo(browsePath(item.id));
   } else {
     goTo(filePath(item.id, item.parentId ?? folderId.value));
   }
@@ -439,7 +443,12 @@ function insertSelection(record = null) {
 }
 
 // Editor events
-function onEditorSaved() {
+function onEditorSaved(record) {
+  // Moved to another folder (Location): the gallery follows the file.
+  if (record && record.parentId !== undefined && Number(record.parentId) !== folderId.value) {
+    goTo(filePath(record.id, Number(record.parentId)), { force: true });
+    return;
+  }
   load();
 }
 function onEditorDeleted() {
@@ -735,7 +744,7 @@ function statusOf(item) {
         <nav class="al-breadcrumbs breadcrumbs-wrapper" aria-label="Breadcrumbs">
           <ol>
             <li v-for="(crumb, index) in crumbs.slice(0, -1)" :key="crumb.id" class="breadcrumb__item">
-              <a class="breadcrumb__item-title" :href="adminLink(folderPath(crumb.id))" @click="go(folderPath(crumb.id), $event)">{{ crumb.title }}<span v-if="crumb.restricted" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></a>
+              <a class="breadcrumb__item-title" :href="adminLink(folderPath(crumb.id))" @click="go(browsePath(crumb.id), $event)">{{ crumb.title }}<span v-if="crumb.restricted" class="al-files__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></a>
             </li>
           </ol>
         </nav>
@@ -743,10 +752,10 @@ function statusOf(item) {
         <div class="al-editor__title breadcrumb__item--last">
           <!-- Also a drop target: dragging items here moves them up a level. -->
           <span v-if="folderId" class="gallery__back-container">
-          <button type="button" class="al-btn al-btn--small gallery__back gallery-item__droppable" :class="{ 'is-drop-target': drag.target === (folder?.parentId || 0) }" :data-drop-folder="folder?.parentId || 0" aria-label="Back" title="Navigate up a level" @click="goTo(folderPath(folder?.parentId || 0))">←</button>
+          <button type="button" class="al-btn al-btn--small gallery__back gallery-item__droppable" :class="{ 'is-drop-target': drag.target === (folder?.parentId || 0) }" :data-drop-folder="folder?.parentId || 0" aria-label="Back" title="Navigate up a level" @click="goTo(browsePath(folder?.parentId || 0))">←</button>
           </span>
           <!-- The current folder ends the breadcrumbs ("breadcrumb__item-title", classic class). -->
-          <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
+          <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
         </div>
         <div class="al-files__toolbar" role="toolbar" aria-label="Files">
           <button v-if="folder?.canCreate" type="button" class="al-btn" @click="startCreate">
@@ -881,10 +890,10 @@ function statusOf(item) {
               @click="onItemClick(item)"
             >
               <!-- Not a form control: the option carries the selection (Space). -->
-              <label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
               <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
-              <div :id="`item-title-${item.id}`" class="gallery-item__title">{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
-              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
+              <!-- The selection box sits in the title, as in the classic gallery (Behat finds it there). -->
+              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
             </div>
           </div>
           <div v-if="files.length || uploads.length" class="al-files__tiles gallery__files" role="group" aria-label="Files">
@@ -920,14 +929,13 @@ function statusOf(item) {
               @pointerdown="onItemPointerdown($event, item)"
               @click="onItemClick(item)"
             >
-              <label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
               <span class="gallery-item__preview">
                 <img v-if="item.thumbnail" class="gallery-item__thumb" :src="item.thumbnail" alt="" loading="lazy">
                 <span v-else class="gallery-item__thumb gallery-item__thumb--file" aria-hidden="true">{{ (item.extension || '').toUpperCase() }}</span>
                 <span v-if="statusOf(item)" class="gallery-item__status file-status-icon" :class="`file-status-icon--${statusOf(item).key}`" aria-hidden="true">{{ statusOf(item).title }}</span>
               </span>
-              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
-              <div :id="`item-title-${item.id}`" class="gallery-item__title">{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
             </div>
           </div>
         </div>
@@ -949,12 +957,12 @@ function statusOf(item) {
               <th scope="col" class="al-files__col-select"><span class="al-visually-hidden">Selected</span></th>
               <th scope="col"><span class="al-visually-hidden">Preview</span></th>
               <th scope="col" class="gallery__table-column--title" :aria-sort="sortState('title')">
-                <button type="button" class="al-files__sort-button gallery__table-column__sort-button" @click="sortBy('title')">Title <span aria-hidden="true">{{ sortState('title') === 'ascending' ? '▲' : sortState('title') === 'descending' ? '▼' : '' }}</span></button>
+                <button type="button" class="al-files__sort-button gallery__table-column__sort-button" @click="sortBy('title')">Title</button>
               </th>
               <th scope="col">Status</th>
               <th scope="col">Size</th>
               <th scope="col" class="gallery__table-column--modified" :aria-sort="sortState('lastEdited')">
-                <button type="button" class="al-files__sort-button gallery__table-column__sort-button" @click="sortBy('lastEdited')">Modified <span aria-hidden="true">{{ sortState('lastEdited') === 'ascending' ? '▲' : sortState('lastEdited') === 'descending' ? '▼' : '' }}</span></button>
+                <button type="button" class="al-files__sort-button gallery__table-column__sort-button" @click="sortBy('lastEdited')">Modified</button>
               </th>
             </tr>
           </thead>
@@ -996,7 +1004,7 @@ function statusOf(item) {
               </td>
               <td class="gallery__table-column--status" data-col="status" :tabindex="cellTabindex(keyOf(item), 'status')">
                 <span v-if="statusOf(item)" class="al-badge" :class="`al-badge--${statusOf(item).key}`">{{ statusOf(item).title }}</span>
-                <span v-if="item.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
+                <span v-if="item.hasRestrictedAccess" class="al-files__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
               </td>
               <td class="gallery__table-column--size" data-col="size" :tabindex="cellTabindex(keyOf(item), 'size')">{{ item.type === 'folder' ? '' : sizeLabel(item.size) }}</td>
               <td class="gallery__table-column--modified" data-col="modified" :tabindex="cellTabindex(keyOf(item), 'modified')">{{ dateLabel(item.lastEdited) }}</td>

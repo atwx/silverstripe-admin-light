@@ -577,3 +577,6 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-imgedit__resize { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .al-imgedit__size { display: grid; gap: 2px; font-size: 13px; }
 .al-imgedit__size .al-input { width: 110px; }
+/* Sort direction of the table headers (aria-sort carries it for screen readers). */
+.al-files__table th[aria-sort="ascending"] .al-files__sort-button::after { content: " ▲"; font-size: 10px; }
+.al-files__table th[aria-sort="descending"] .al-files__sort-button::after { content: " ▼"; font-size: 10px; }
