@@ -413,7 +413,8 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
     <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
     <div class="al-dt__scroll">
-      <table class="al-dt__table">
+      <!-- "grid-field__table": class of the classic GridField table (Behat). -->
+      <table class="al-dt__table grid-field__table">
         <caption v-if="data.title" class="al-visually-hidden">{{ data.title }}</caption>
         <thead>
           <tr>

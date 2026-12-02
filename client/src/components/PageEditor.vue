@@ -125,6 +125,7 @@ async function submit(action) {
     apply(data);
     if (!data.errors) {
       notice.value = data.message || '';
+      showToast(data.toast, 'success');
       savedAt.value = Date.now();
       draftChanged();
       emit('saved', data.node);
@@ -290,7 +291,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <span v-if="!record.canEdit" class="al-hint">Read only</span>
       <UnsavedNotice :dirty="dirty" />
       <!-- Always rendered, so screen readers announce the message when it appears. -->
-      <span class="al-notice" role="status">{{ dirty ? '' : notice }}</span>
+      <!-- Announced by the toast; this is the visual note next to the buttons. -->
+      <span class="al-notice">{{ dirty ? '' : notice }}</span>
     </footer>
   </section>
 </template>

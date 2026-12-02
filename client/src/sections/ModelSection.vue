@@ -249,8 +249,6 @@ watch(() => navigators.value.map((node) => form.values[node.name]), (values) => 
 
     <!-- ID of the classic form error message (Behat). -->
     <p v-if="error" :id="`${formId}_error`" class="al-alert al-alert--error" role="alert">{{ error }}</p>
-    <!-- "message": the class of classic form messages (Behat: I should see a "…" message). -->
-    <div v-if="message" class="message al-alert" :class="[message.type, message.type === 'good' ? 'al-alert--ok' : 'al-alert--error']" role="status" v-html="message.text"></div>
 
     <form
       ref="formEl"
@@ -261,7 +259,9 @@ watch(() => navigators.value.map((node) => form.values[node.name]), (values) => 
       novalidate
       @submit.prevent="submit(defaultAction)"
     >
-      <!-- A fieldset like the classic form: messages sit outside it. -->
+      <!-- "message": the class of classic form messages (Behat: I should see a "…" message);
+           inside the form like there, outside its fieldset. -->
+      <div v-if="message" class="message al-alert" :class="[message.type, message.type === 'good' ? 'al-alert--ok' : 'al-alert--error']" role="status" v-html="message.text"></div>
       <fieldset class="al-form__fields">
         <FieldNodes :key="loadKey" :nodes="form.fields.value" />
       </fieldset>

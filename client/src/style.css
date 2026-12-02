@@ -408,7 +408,7 @@ textarea.al-input { resize: vertical; }
 /* Page history */
 .al-history__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 .al-history__bar h2 { font-size: 16px; margin: 0; }
-.al-alert--success { background: #ecfdf3; color: var(--al-ok); }
+.al-alert--success, .al-alert--ok { background: #ecfdf3; color: var(--al-ok); }
 .al-alert--info { background: #eaf3fc; color: #0a4f96; }
 /* History viewer */
 .history-viewer__row { cursor: pointer; }

@@ -136,6 +136,7 @@ class SchemaBuilder
             return [
                 'kind' => 'group',
                 'name' => $field->getName(),
+                'holderId' => $field->HolderID(),
                 'class' => get_class($field),
                 'title' => $field->Title() ?: null,
                 'horizontal' => $field instanceof FieldGroup,

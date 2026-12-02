@@ -121,8 +121,9 @@ async function onTabKeydown(event, set) {
         <FieldNodes :nodes="tab.children" :depth="depth + 1" />
       </div>
     </div>
-    <fieldset v-else-if="node.kind === 'group'" class="al-group" :class="{ 'al-group--horizontal': node.horizontal }">
-      <legend v-if="node.title">{{ node.title }}</legend>
+    <!-- Holder ID and title <label> as in the classic field group (Behat finds it by them). -->
+    <fieldset v-else-if="node.kind === 'group'" :id="node.holderId || null" class="al-group" :class="{ 'al-group--horizontal': node.horizontal }">
+      <legend v-if="node.title"><label class="al-group__title">{{ node.title }}</label></legend>
       <div class="al-group__fields"><FieldNodes :nodes="node.children" :depth="depth + 1" /></div>
     </fieldset>
     <!-- "ui-accordion-header": class of the classic toggle header (Behat steps click it). -->

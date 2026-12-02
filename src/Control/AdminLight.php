@@ -450,7 +450,13 @@ class AdminLight extends Controller
             'unpublish' => _t(self::class . '.UNPUBLISHED', 'Unpublished'),
             default => _t(self::class . '.SAVED', 'Saved'),
         };
-        return $this->json(['message' => $message] + $this->payload($record, $this->buildForm($record, $which), $which));
+        // The toast of the classic admin (CMSMain::save()).
+        $toast = match ($action) {
+            'publish' => _t(LeftAndMain::class . '.PUBLISHED_RECORD', 'Published {name} "{title}"', ['name' => $record->i18n_singular_name(), 'title' => $record->Title]),
+            'unpublish' => _t(LeftAndMain::class . '.UNPUBLISHED_RECORD', 'Unpublished {name} "{title}"', ['name' => $record->i18n_singular_name(), 'title' => $record->Title]),
+            default => _t(LeftAndMain::class . '.SAVED_RECORD', 'Saved {name} "{title}"', ['name' => $record->i18n_singular_name(), 'title' => $record->Title]),
+        };
+        return $this->json(['message' => $message, 'toast' => $toast] + $this->payload($record, $this->buildForm($record, $which), $which));
     }
 
     /**
@@ -752,7 +758,11 @@ class AdminLight extends Controller
         $toast = rawurldecode((string) ($controller->getResponse()->getHeader('X-Status') ?? ''));
         $message = $form->getMessage() ? ['text' => (string) $form->getMessage(), 'type' => (string) $form->getMessageType()] : null;
         $form->clearFormState();
-        $controller->getEditForm()?->clearFormState();
+        // Actions that go back to the list leave their message there
+        // (ArchiveRestoreAction::doRestore()).
+        $editForm = $controller->getEditForm();
+        $listMessage = $editForm?->getMessage() ? ['text' => (string) $editForm->getMessage(), 'type' => (string) $editForm->getMessageType()] : null;
+        $editForm?->clearFormState();
 
         // Where to go next: the new record, the same form, or the parent list.
         $next = $path;
@@ -773,7 +783,7 @@ class AdminLight extends Controller
         return $this->json([
             'toast' => $toast ?: null,
             // After "Create" the message belongs to the new record's form.
-            'message' => $next === $path || $wasNew ? $message : null,
+            'message' => $next === $path || $wasNew ? $message : ($message ?? $listMessage),
             'redirect' => $next !== $path ? $next : null,
         ] + $this->formPayload($fresh, $gridState));
     }
