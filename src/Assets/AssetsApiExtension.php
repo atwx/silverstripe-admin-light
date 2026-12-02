@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Atwx\AdminLight\Assets;
 
 use Atwx\AdminLight\Control\AdminLight;
+use Atwx\AdminLight\Forms\SchemaBuilder;
 use SilverStripe\AssetAdmin\Controller\AssetAdmin;
 use SilverStripe\AssetAdmin\Controller\AssetAdminOpen;
 use SilverStripe\Assets\File;
@@ -266,7 +267,8 @@ class AssetsApiExtension extends Extension
             ],
             'formId' => $form->FormName(),
             'actions' => $this->owner->formActions($form),
-            'fields' => $this->owner->schema($form),
+            // Without AdminLight.show_if: its conditions are about page fields (ParentID).
+            'fields' => SchemaBuilder::create([])->build($form->Fields()),
         ];
     }
 

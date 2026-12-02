@@ -128,7 +128,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <template v-if="payload">
       <div v-if="record.type !== 'folder'" class="al-file-editor__preview">
         <a v-if="record.url" :href="record.url" target="_blank" rel="noopener" class="al-file-editor__preview-link">
-          <img v-if="record.thumbnail && record.category === 'image'" :src="record.thumbnail" alt="">
+          <img v-if="record.category === 'image'" :src="record.url" alt="">
           <span v-else class="al-file-editor__ext" aria-hidden="true">{{ (record.extension || '').toUpperCase() }}</span>
           <span class="al-visually-hidden">Open {{ record.title }} in a new window</span>
         </a>

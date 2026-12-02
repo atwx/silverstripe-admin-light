@@ -543,7 +543,7 @@ function statusOf(item) {
               <input :id="`item-${item.id}`" type="checkbox" class="gallery-item__checkbox" :checked="selected.includes(item.id)" @change="toggle(item)">
               <label :for="`item-${item.id}`" class="gallery-item__checkbox-label"><span class="al-visually-hidden">Select {{ item.title }}</span></label>
               <button type="button" class="gallery-item__open" :aria-labelledby="`item-title-${item.id}`" @click="open(item)">
-                <span class="gallery-item__thumb gallery-item__thumb--folder font-icon-folder" aria-hidden="true"></span>
+                <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
               </button>
               <div :id="`item-title-${item.id}`" class="gallery-item__title" @click="open(item)">{{ item.title }}</div>
             </div>
@@ -598,7 +598,7 @@ function statusOf(item) {
               </td>
               <td class="gallery__table-column--image">
                 <img v-if="item.smallThumbnail || item.thumbnail" class="gallery__table-image" :src="item.smallThumbnail || item.thumbnail" alt="" loading="lazy">
-                <span v-else class="gallery__table-image" :class="item.type === 'folder' ? 'font-icon-folder' : ''" aria-hidden="true"></span>
+                <span v-else class="gallery__table-image" aria-hidden="true"><svg v-if="item.type === 'folder'" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg><template v-else>{{ (item.extension || '').toUpperCase() }}</template></span>
               </td>
               <td class="gallery__table-column--title">
                 <div><a :href="adminLink(item.type === 'folder' ? folderPath(item.id) : filePath(item.id))" @click="go(item.type === 'folder' ? folderPath(item.id) : filePath(item.id), $event)"><span>{{ item.title }}</span></a></div>
