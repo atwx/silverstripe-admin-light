@@ -464,7 +464,7 @@ function statusOf(item) {
         <form v-if="searchOpen" id="AssetSearchForm_searchbox" class="al-files__search" role="search" @submit.prevent="runSearch">
           <div class="al-files__search-row">
             <label class="al-visually-hidden" for="AssetSearchForm_searchbox_name">Search files</label>
-            <input id="AssetSearchForm_searchbox_name" v-model="search.name" name="SearchBox__name" class="al-input" type="search" placeholder="Search files and folders">
+            <input id="AssetSearchForm_searchbox_name" v-model="search.name" name="SearchBox__name" class="al-input" type="search" @keydown.enter.prevent="runSearch" placeholder="Search files and folders">
             <button type="button" class="al-btn" :aria-expanded="advancedOpen" aria-controls="al-files-advanced" @click="advancedOpen = !advancedOpen">Advanced</button>
             <button type="submit" class="al-btn al-btn--primary">Search</button>
             <button type="button" class="al-btn al-btn--quiet" @click="closeSearch">Close</button>
