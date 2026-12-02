@@ -558,3 +558,8 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-files--select { min-height: 60vh; }
 .al-files--select .al-files__main { padding: 0 4px 12px 0; }
 .al-files--select .al-file-editor { max-height: 70vh; position: sticky; top: 0; }
+.gallery-item__draggable { touch-action: pan-y; }
+.gallery-item.is-dragging { opacity: .5; }
+.gallery-item.is-drop-target, .gallery__back.is-drop-target { outline: 3px dashed var(--al-accent); outline-offset: 2px; background: #eef5fd; }
+.al-files__ghost { position: fixed; z-index: 2000; pointer-events: none; padding: 4px 10px; border-radius: var(--al-radius); background: #1f2a37; color: #fff; font-size: 13px; box-shadow: 0 4px 12px rgb(0 0 0 / 25%); }
+.gallery-item { user-select: none; }

@@ -451,6 +451,74 @@ function onEditorDelete(record) {
   }
 }
 
+// Drag and drop onto a folder (or the back button) moves the dragged item, or
+// the whole selection when the dragged item is part of it. Pointer events, so
+// it works with mouse, pen and touch; "Move" in the selection toolbar is the
+// keyboard way.
+const drag = reactive({ active: false, ids: [], x: 0, y: 0, target: null, label: '' });
+let dragStart = null;
+let suppressClick = false;
+
+function onItemPointerdown(event, item) {
+  if (isSelect || event.button !== 0 || !item.canEdit || event.target.closest('.gallery-item__checkbox-label')) {
+    return;
+  }
+  dragStart = { item, x: event.clientX, y: event.clientY };
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', onDragEnd, { once: true });
+}
+function dropTargetAt(x, y) {
+  const el = document.elementFromPoint(x, y)?.closest('[data-drop-folder]');
+  if (!el) {
+    return null;
+  }
+  const id = Number(el.dataset.dropFolder);
+  return drag.ids.includes(id) || id === folderId.value ? null : id;
+}
+function onDragMove(event) {
+  if (!dragStart) {
+    return;
+  }
+  if (!drag.active) {
+    if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) < 6) {
+      return;
+    }
+    const { item } = dragStart;
+    drag.ids = selected.value.includes(item.id) ? [...selected.value] : [item.id];
+    drag.label = drag.ids.length > 1 ? `${drag.ids.length} items` : item.title;
+    drag.active = true;
+  }
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  drag.target = dropTargetAt(event.clientX, event.clientY);
+}
+async function onDragEnd(event) {
+  window.removeEventListener('pointermove', onDragMove);
+  const wasActive = drag.active;
+  const target = wasActive ? dropTargetAt(event.clientX, event.clientY) : null;
+  const ids = drag.ids;
+  dragStart = null;
+  drag.active = false;
+  drag.target = null;
+  if (!wasActive) {
+    return;
+  }
+  // The click that ends a drag does not open the item.
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  if (target !== null) {
+    const data = await bulk('move', ids, { folderID: target });
+    if (data) {
+      showToast(data.toast, 'success', [{ label: 'Go to folder', run: () => goTo(folderPath(target)) }]);
+    }
+  }
+}
+function onItemClick(item) {
+  if (!suppressClick) {
+    open(item);
+  }
+}
+
 // Keyboard model of the gallery: one tab stop (roving tabindex), arrow keys
 // move by the visual layout, Home/End within the row, Ctrl+Home/End to the
 // first/last item, Enter opens, Space selects. In the table, Left/Right also
@@ -663,7 +731,10 @@ function statusOf(item) {
         </nav>
         <!-- "breadcrumb__item--last": the current folder (classic class, Behat). -->
         <div class="al-editor__title breadcrumb__item--last">
-          <button v-if="folderId" type="button" class="al-btn al-btn--small gallery__back" aria-label="Back to the parent folder" title="Navigate up a level" @click="goTo(folderPath(folder?.parentId || 0))">←</button>
+          <!-- Also a drop target: dragging items here moves them up a level. -->
+          <span v-if="folderId" class="gallery__back-container">
+          <button type="button" class="al-btn al-btn--small gallery__back gallery-item__droppable" :class="{ 'is-drop-target': drag.target === (folder?.parentId || 0) }" :data-drop-folder="folder?.parentId || 0" aria-label="Back to the parent folder" title="Navigate up a level" @click="goTo(folderPath(folder?.parentId || 0))">←</button>
+          </span>
           <!-- The current folder ends the breadcrumbs ("breadcrumb__item-title", classic class). -->
           <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
         </div>
@@ -785,13 +856,15 @@ function statusOf(item) {
               :id="`item-${item.id}`"
               :key="item.id"
               :data-key="keyOf(item)"
-              class="gallery-item gallery-item--folder"
-              :class="{ 'is-selected': selected.includes(item.id) }"
+              class="gallery-item gallery-item--folder gallery-item__droppable"
+              :class="{ 'is-selected': selected.includes(item.id), 'gallery-item__draggable': item.canEdit && !isSelect, 'is-drop-target': drag.target === item.id }"
+              :data-drop-folder="item.id"
               role="option"
               :aria-selected="selected.includes(item.id)"
               :aria-labelledby="`item-title-${item.id}`"
               :tabindex="itemTabindex(keyOf(item))"
-              @click="open(item)"
+              @pointerdown="onItemPointerdown($event, item)"
+              @click="onItemClick(item)"
             >
               <!-- Not a form control: the option carries the selection (Space). -->
               <label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
@@ -824,13 +897,14 @@ function statusOf(item) {
               :key="item.id"
               :data-key="keyOf(item)"
               class="gallery-item"
-              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists }"
+              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists, 'gallery-item__draggable': item.canEdit && !isSelect, 'is-dragging': drag.active && drag.ids.includes(item.id) }"
               role="option"
               :aria-selected="selected.includes(item.id)"
               :aria-current="item.id === editId ? 'true' : null"
               :aria-labelledby="`item-title-${item.id}`"
               :tabindex="itemTabindex(keyOf(item))"
-              @click="open(item)"
+              @pointerdown="onItemPointerdown($event, item)"
+              @click="onItemClick(item)"
             >
               <label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
               <span class="gallery-item__preview">
@@ -930,6 +1004,8 @@ function statusOf(item) {
         </nav>
       </div>
     </div>
+
+    <div v-if="drag.active" class="al-files__ghost" :style="{ left: `${drag.x + 12}px`, top: `${drag.y + 12}px` }" aria-hidden="true">{{ drag.label }}</div>
 
     <FileSelectPanel
       v-if="editId && isSelect"
