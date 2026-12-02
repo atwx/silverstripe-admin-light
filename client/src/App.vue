@@ -99,8 +99,8 @@ function onPopState() {
 function onBeforeUnload(event) {
   if (section.value?.dirty) {
     event.preventDefault();
-    // Older engines still need returnValue for the prompt.
-    event.returnValue = '';
+    // A non-empty returnValue is what makes some browsers prompt.
+    event.returnValue = 'You have unsaved changes.';
   }
 }
 

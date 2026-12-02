@@ -23,6 +23,8 @@ const props = defineProps({
   // an upload field in a modal) that navigates internally and emits "select".
   mode: { type: String, default: 'admin' },
   startFolder: { type: Number, default: 0 },
+  // Picker: a file to show in the panel right away.
+  startFile: { type: Number, default: 0 },
   // Picker: "image" only lists images (and folders).
   kind: { type: String, default: 'file' },
   // Picker: several files can be checked and inserted at once.
@@ -30,7 +32,9 @@ const props = defineProps({
 });
 const emit = defineEmits(['select']);
 const isSelect = props.mode === 'select';
-const localPath = ref(props.startFolder ? `assets/show/${props.startFolder}` : 'assets');
+const localPath = ref(props.startFile
+  ? `assets/show/${props.startFolder}/edit/${props.startFile}`
+  : (props.startFolder ? `assets/show/${props.startFolder}` : 'assets'));
 const currentPath = computed(() => (isSelect ? localPath.value : props.path));
 
 const segment = computed(() => currentPath.value.split('/')[0]);
@@ -96,12 +100,13 @@ const appliedTags = computed(() => {
   return tags;
 });
 
-const items = computed(() => (folder.value?.children?.nodes || [])
-  .filter((item) => props.kind !== 'image' || item.type === 'folder' || item.category === 'image'));
+const items = computed(() => folder.value?.children?.nodes || []);
+/** Picker: files the field accepts (an image field only images). */
+function selectable(item) {
+  return item.type !== 'folder' && (props.kind !== 'image' || item.category === 'image');
+}
 const folders = computed(() => items.value.filter((item) => item.type === 'folder'));
-const files = computed(() => items.value.filter((item) => item.type !== 'folder'
-  // The image picker lists only images.
-  && (props.kind !== 'image' || item.category === 'image')));
+const files = computed(() => items.value.filter((item) => item.type !== 'folder'));
 const total = computed(() => folder.value?.children?.pageInfo?.totalCount || 0);
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / (folder.value?.pageSize || 50))));
 const crumbs = computed(() => {
@@ -122,6 +127,7 @@ const canUnpublishSelection = computed(() => !hasFolderSelected.value && selecte
 const canDeleteSelection = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.canDelete));
 const canMoveSelection = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.canEdit));
 const moreOpen = ref(false);
+watch(() => selected.value.length, () => { moreOpen.value = false; });
 
 function folderPath(id) {
   return id ? `${segment.value}/show/${id}` : segment.value;
@@ -186,6 +192,9 @@ function go(path, event) {
 }
 
 function open(item) {
+  if (isSelect && item.type !== 'folder' && !selectable(item)) {
+    return;
+  }
   if (item.type === 'folder') {
     goTo(browsePath(item.id));
   } else {
@@ -251,6 +260,7 @@ function setPage(value) {
 
 // Search
 function runSearch() {
+  advancedOpen.value = false;
   const values = { ...search };
   applied.value = Object.values(values).some(Boolean) ? values : null;
   page.value = 1;
@@ -436,8 +446,12 @@ async function doMove() {
 }
 
 // Picker: insert the checked files (and the one shown in the panel).
-const pickerSelection = computed(() => items.value.filter((item) => selected.value.includes(item.id) && item.type !== 'folder'));
+const pickerSelection = computed(() => items.value.filter((item) => selected.value.includes(item.id) && selectable(item)));
 function insertSelection(record = null) {
+  // From the selection toolbar: the file open in the panel comes first.
+  if (!record && editId.value) {
+    record = items.value.find((item) => item.id === editId.value && selectable(item)) || null;
+  }
   const list = [...(record ? [record] : []), ...pickerSelection.value.filter((item) => item.id !== record?.id)];
   emit('select', props.multiple ? list : list[0]);
 }
@@ -921,7 +935,7 @@ function statusOf(item) {
               :key="item.id"
               :data-key="keyOf(item)"
               class="gallery-item"
-              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists, 'gallery-item__draggable': item.canEdit && !isSelect, 'is-dragging': drag.active && drag.ids.includes(item.id), 'gallery-item--selectable': isSelect }"
+              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists, 'gallery-item__draggable': item.canEdit && !isSelect, 'is-dragging': drag.active && drag.ids.includes(item.id), 'gallery-item--selectable': isSelect && selectable(item), 'is-unselectable': isSelect && !selectable(item) }"
               role="option"
               :aria-selected="selected.includes(item.id)"
               :aria-current="item.id === editId ? 'true' : null"
@@ -1035,6 +1049,7 @@ function statusOf(item) {
       v-if="editId && isSelect"
       :id="editId"
       @insert="insertSelection($event)"
+      @saved="onEditorSaved"
       @close="closeEditor"
     />
     <FileEditor
@@ -1081,7 +1096,7 @@ function statusOf(item) {
           </select>
         </div>
         <div class="al-modal__actions">
-          <button id="Form_moveForm_action_move" type="submit" class="al-btn al-btn--primary" :disabled="Number(moveTarget) === folderId">Move</button>
+          <button id="Form_moveForm_action_move" type="submit" class="al-btn al-btn--primary" :disabled="Number(moveTarget) === folderId"><span>Move</span></button>
         </div>
       </form>
     </Modal>

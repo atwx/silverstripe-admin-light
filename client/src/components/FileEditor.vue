@@ -32,6 +32,8 @@ provideFormState(form);
 const record = computed(() => payload.value?.record || null);
 provide('fileRecord', record);
 provide('tabMarkup', 'nav-link');
+// Read-only fields as readonly inputs (as in the classic React form).
+provide('alReadonlyInputs', true);
 const formId = computed(() => payload.value?.formId || 'Form_fileEditForm');
 const dirty = computed(() => form.dirty.value || !!replaced.value);
 defineExpose({ dirty, reload: () => load(false) });
@@ -214,7 +216,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <header class="al-file-editor__head editor-header">
       <h2 id="al-file-editor-title" ref="heading" class="al-file-editor__title" tabindex="-1">{{ record?.title || 'Loading…' }}</h2>
       <!-- "editor__status-flag": the classic draft/modified flag (Behat). -->
-      <span v-if="record?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
+      <span v-if="record?.hasRestrictedAccess" class="al-files__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden">Restricted access</span></span>
       <!-- Exactly this markup: the upstream Behat feature compares the rendered HTML. -->
       <span v-if="status" class="editor__status-flag">{{ status }}</span>
       <button type="button" class="al-btn al-btn--small al-btn--quiet al-file-editor__close" aria-label="Close" title="Close" @click="close">×</button>
@@ -251,11 +253,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <!-- Inside the form: the actions belong to it ("Save" in #Form_fileEditForm). -->
         <footer class="al-actions btn-toolbar al-file-editor__actions">
           <button v-if="save" :id="`${formId}_action_save`" name="action_save" type="button" class="al-btn" :disabled="!!busy" @click="run('save')">
-            <span class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span>{{ dirty ? 'Save' : 'Saved' }}
+            <span class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span><span>{{ dirty ? 'Save' : 'Saved' }}</span>
           </button>
           <button v-if="publish" :id="`${formId}_action_publish`" name="action_publish" type="button" class="al-btn" :class="{ 'al-btn--primary': !isPublished || dirty }" :disabled="!!busy" @click="run('publish')">
             <!-- Classic icons: rocket while there is something to publish, tick when published. -->
-            <span class="al-btn__icon" :class="!isPublished || dirty ? 'font-icon-rocket' : 'font-icon-tick'" aria-hidden="true"></span>{{ !isPublished || dirty ? 'Publish' : 'Published' }}
+            <span class="al-btn__icon" :class="!isPublished || dirty ? 'font-icon-rocket' : 'font-icon-tick'" aria-hidden="true"></span><span>{{ !isPublished || dirty ? 'Publish' : 'Published' }}</span>
           </button>
           <div v-if="menu.length || record.url" class="al-actions__group">
             <button type="button" class="al-btn" title="Other actions" aria-haspopup="true" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">Other actions</button>

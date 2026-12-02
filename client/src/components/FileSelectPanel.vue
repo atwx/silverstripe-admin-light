@@ -8,7 +8,7 @@ import FileEditor from './FileEditor.vue';
  * edit form under "Details". IDs and classes of the classic fileSelectForm.
  */
 const props = defineProps({ id: { type: Number, required: true } });
-const emit = defineEmits(['insert', 'close']);
+const emit = defineEmits(['insert', 'close', 'saved']);
 
 const record = ref(null);
 const error = ref('');
@@ -27,6 +27,7 @@ async function load() {
 async function onSaved(saved) {
   record.value = { ...record.value, ...saved };
   details.value = false;
+  emit('saved', record.value);
   await nextTick();
   insertButton.value?.focus();
 }

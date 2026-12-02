@@ -22,6 +22,9 @@ const noun = isImage ? 'image' : 'file';
 const known = ref(Object.fromEntries((data.files || []).map((file) => [file.id, file])));
 const browsing = ref(false);
 const browseFolder = ref(data.folderId || 0);
+const browseFile = ref(0);
+// The picker reopens where a file was last chosen.
+const lastFolder = ref(null);
 const busy = ref(false);
 const error = ref('');
 
@@ -32,8 +35,9 @@ const current = computed(() => (currentId.value ? known.value[currentId.value] :
 const replacing = ref(null);
 
 /** Open the browser in the field's folder, or (view) in the current file's folder. */
-function browse(folderId = data.folderId || 0) {
+function browse(folderId = lastFolder.value ?? data.folderId ?? 0, fileId = 0) {
   browseFolder.value = folderId;
+  browseFile.value = fileId;
   browsing.value = true;
 }
 
@@ -47,6 +51,7 @@ function remember(file) {
     folderId: file.parentId ?? file.parent?.id ?? file.folderId ?? 0,
   };
   known.value[info.id] = { ...known.value[info.id], ...info };
+  lastFolder.value = info.folderId;
   return info.id;
 }
 
@@ -72,7 +77,8 @@ function removeFile(id) {
 
 function change(id) {
   replacing.value = id;
-  browse(known.value[id]?.folderId ?? data.folderId ?? 0);
+  // Like the classic field: the field's folder, with the file in the panel.
+  browse(data.folderId ?? 0, id);
 }
 
 async function onUpload(event) {
@@ -114,7 +120,7 @@ async function onUpload(event) {
       <div class="al-img__meta">
         <span class="uploadfield-item__title">{{ known[id]?.title || known[id]?.name || '#' + id }}</span>
         <div v-if="!field.readOnly" class="al-img__actions">
-          <button type="button" class="al-btn al-btn--small uploadfield-item__view-btn" :aria-label="`Change ${known[id]?.title || noun}`" @click="change(id)">Change</button>
+          <button type="button" class="al-btn al-btn--small uploadfield-item__view-btn" :aria-label="`View ${known[id]?.title || noun}`" @click="change(id)">View</button>
           <button type="button" class="al-btn al-btn--small al-btn--quiet uploadfield-item__remove-btn" :aria-label="`Remove ${known[id]?.title || noun}`" @click="removeFile(id)">Remove</button>
         </div>
       </div>
@@ -122,7 +128,7 @@ async function onUpload(event) {
     <p v-if="!ids.length" class="al-img__none al-hint">No {{ noun }}{{ multiple ? 's' : '' }} selected</p>
     <p v-if="error" class="al-message al-message--error" role="alert">{{ error }}</p>
     <Modal :open="browsing" :title="multiple && !replacing ? `Choose ${noun}s` : `Choose ${noun}`" width="1100px" @close="browsing = false">
-      <FileBrowser v-if="browsing" mode="select" :start-folder="browseFolder" :kind="isImage ? 'image' : 'file'" :multiple="multiple && !replacing" @select="choose" />
+      <FileBrowser v-if="browsing" mode="select" :start-folder="browseFolder" :start-file="browseFile" :kind="isImage ? 'image' : 'file'" :multiple="multiple && !replacing" @select="choose" />
     </Modal>
   </div>
 </template>

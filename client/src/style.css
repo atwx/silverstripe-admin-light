@@ -580,3 +580,4 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 /* Sort direction of the table headers (aria-sort carries it for screen readers). */
 .al-files__table th[aria-sort="ascending"] .al-files__sort-button::after { content: " ▲"; font-size: 10px; }
 .al-files__table th[aria-sort="descending"] .al-files__sort-button::after { content: " ▼"; font-size: 10px; }
+.gallery-item.is-unselectable { opacity: .55; cursor: default; }
