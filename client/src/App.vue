@@ -51,7 +51,8 @@ function onNavigate(event) {
   route.value = clean;
   current.value = clean.split('/')[0] || null;
   // A replaced entry is the same view (e.g. canonical URL): keep the focus.
-  if (!replace) {
+  // "focus: false": the section moves the focus itself.
+  if (!replace && event.detail.focus !== false) {
     focusContent();
   }
 }

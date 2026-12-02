@@ -476,7 +476,7 @@ function onEditorDeleted() {
 }
 function closeEditor() {
   const key = `i${editId.value}`;
-  goTo(folderPath(folderId.value));
+  goTo(folderPath(folderId.value), { focus: false });
   // Back to the item the editor was opened from.
   nextTick(() => {
     if (navKeys.value.includes(key)) {

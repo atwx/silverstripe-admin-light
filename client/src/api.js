@@ -256,7 +256,7 @@ export function adminLink(path) {
  * asks about unsaved changes unless "force" is set (e.g. right after saving).
  *
  * @param {string} path light path, e.g. "security/users/EditForm/field/users/item/3"
- * @param {{force?: boolean, replace?: boolean}} [options]
+ * @param {{force?: boolean, replace?: boolean, focus?: boolean}} [options]
  */
 export function navigate(path, options = {}) {
   window.dispatchEvent(new CustomEvent('admin-light:navigate', { detail: { path, ...options } }));
