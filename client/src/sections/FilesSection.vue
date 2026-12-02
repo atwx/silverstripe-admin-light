@@ -100,18 +100,22 @@ const appliedTags = computed(() => {
   return tags;
 });
 
-// Files uploaded here stay in front (as in the classic gallery) until the
-// folder, page or sort order changes, even if they sort onto another page.
+// Files uploaded here stay in front (as in the classic gallery) while the
+// reloaded page doesn't list them, e.g. when they sort onto another page; a
+// listed upload takes its sorted place. Reset when the folder, page or sort
+// order changes.
 const recent = ref([]);
+const pinned = computed(() => {
+  const nodes = folder.value?.children?.nodes || [];
+  const listed = new Set(nodes.map((item) => item.id));
+  return recent.value.filter((item) => !listed.has(item.id));
+});
 const items = computed(() => {
   const nodes = folder.value?.children?.nodes || [];
-  const recentIds = new Set(recent.value.map((item) => item.id));
-  const byId = new Map(nodes.map((item) => [item.id, item]));
   return [
     ...nodes.filter((item) => item.type === 'folder'),
-    // Fresh data when the file is on this page too.
-    ...recent.value.map((item) => byId.get(item.id) || item),
-    ...nodes.filter((item) => item.type !== 'folder' && !recentIds.has(item.id)),
+    ...pinned.value,
+    ...nodes.filter((item) => item.type !== 'folder'),
   ];
 });
 /** Picker: files the field accepts (an image field only images). */
@@ -121,15 +125,15 @@ function selectable(item) {
 const folders = computed(() => items.value.filter((item) => item.type === 'folder'));
 const files = computed(() => items.value.filter((item) => item.type !== 'folder'));
 /**
- * Files in display order, as in the classic gallery: new uploads first, then
- * uploads in progress or failed, then the folder's other files.
+ * Files in display order, as in the classic gallery: new uploads not listed on
+ * this page first, then uploads in progress or failed, then the listed files.
  */
 const fileEntries = computed(() => {
-  const recentIds = new Set(recent.value.map((item) => item.id));
+  const pinnedIds = new Set(pinned.value.map((item) => item.id));
   return [
-    ...files.value.filter((item) => recentIds.has(item.id)).map((item) => ({ key: `i${item.id}`, item })),
+    ...pinned.value.map((item) => ({ key: `i${item.id}`, item })),
     ...uploads.value.map((upload) => ({ key: `u${upload.key}`, upload })),
-    ...files.value.filter((item) => !recentIds.has(item.id)).map((item) => ({ key: `i${item.id}`, item })),
+    ...files.value.filter((item) => !pinnedIds.has(item.id)).map((item) => ({ key: `i${item.id}`, item })),
   ];
 });
 const total = computed(() => folder.value?.children?.pageInfo?.totalCount || 0);
