@@ -409,3 +409,7 @@ textarea.al-input { resize: vertical; }
 .al-history__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 .al-history__bar h2 { font-size: 16px; margin: 0; }
 .al-editor__switch .al-segments { flex-wrap: wrap; max-width: 100%; }
+
+/* Reports */
+.al-report__filters { border: 1px solid var(--al-border); border-radius: var(--al-radius); padding: 12px 16px; margin-bottom: 16px; background: var(--al-surface); }
+.al-report__actions { display: flex; gap: 8px; margin-top: 8px; }

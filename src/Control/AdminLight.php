@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Control;
 
+use SilverStripe\Reports\Report;
+use SilverStripe\Reports\ReportAdmin;
 use SilverStripe\Security\Member;
 use SilverStripe\Model\List\ArrayList;
 use SilverStripe\Admin\CMSBatchAction;
@@ -209,6 +211,8 @@ class AdminLight extends Controller
         return match ($this->sectionKind($parts[0])) {
             'pages' => count($parts) === 1 || (bool) preg_match('#^pages/(edit/show/\d+|add)$#', $path),
             'form' => count($parts) === 1,
+            // Report list and one report: <segment>[/show/<Report-Class>]
+            'report' => count($parts) === 1 || (bool) preg_match('#^[\w-]+/show/[\w-]+$#', $path),
             // List and record forms: <segment>[/<tab>][/EditForm/field/<grid>/item/<id>[/ItemEditForm/field/…]][/edit]
             'model' => (bool) preg_match('#^[\w-]+(/(?!EditForm/)[\w-]+)?((/(EditForm|ItemEditForm)/field/[\w-]+/item/(\d+|new))+(/edit)?)?$#', $path),
             default => false,
@@ -552,6 +556,7 @@ class AdminLight extends Controller
         return match (true) {
             $class === null => null,
             is_a($class, SingleRecordAdmin::class, true) => 'form',
+            is_a($class, ReportAdmin::class, true) => 'report',
             is_a($class, ModelAdmin::class, true) => 'model',
             default => null,
         };
@@ -1005,8 +1010,12 @@ class AdminLight extends Controller
     {
         $parts = explode('/', preg_replace('#/edit$#', '', trim($path, '/')));
         $segment = array_shift($parts);
-        if (!in_array($this->sectionKind((string) $segment), ['model', 'form'], true)) {
+        $kind = $this->sectionKind((string) $segment);
+        if (!in_array($kind, ['model', 'form', 'report'], true)) {
             return $this->json(['error' => 'Unknown section'], 404);
+        }
+        if ($kind === 'report') {
+            return $this->resolveReportPath((string) $segment, $parts, $request);
         }
         $tab = ($parts && $parts[0] !== 'EditForm') ? array_shift($parts) : null;
         try {
@@ -1105,6 +1114,50 @@ class AdminLight extends Controller
      * @param array<string, array<string, mixed>> $gridState
      * @return array<string, mixed>
      */
+    /**
+     * Reports: the list of reports, or one report (show/<Report-Class>) with
+     * its filters (filters[...] in the request, like the classic report form).
+     *
+     * @param list<string> $parts
+     */
+    protected function resolveReportPath(string $segment, array $parts, HTTPRequest $request): array|HTTPResponse
+    {
+        $controller = $this->sectionController($segment, $request);
+        if (!$controller instanceof ReportAdmin || !$controller->canView()) {
+            return $this->json(['error' => 'No access to this section'], 403);
+        }
+        $path = $segment;
+        if ($parts) {
+            if (count($parts) !== 2 || $parts[0] !== 'show') {
+                return $this->json(['error' => 'Invalid path'], 400);
+            }
+            $class = str_replace('-', '\\', $parts[1]);
+            $report = Report::get_reports()[$class] ?? null;
+            if (!$report) {
+                return $this->json(['error' => 'Not found'], 404);
+            }
+            if (!$report->canView()) {
+                return $this->json(['error' => 'No access to this report'], 403);
+            }
+            // What ReportAdmin::handleAction() sets for show/<class>.
+            (function () use ($class, $report) {
+                $this->reportClass = $class;
+                $this->reportObject = $report;
+            })->call($controller);
+            $path .= '/show/' . $parts[1];
+        }
+        $form = $controller->getEditForm();
+        return [
+            'controller' => $controller,
+            'form' => $form,
+            'formName' => 'EditForm',
+            'itemRequest' => null,
+            'gridPath' => null,
+            'path' => $path,
+            'title' => isset($report) ? (string) $report->title() : null,
+        ];
+    }
+
     protected function formPayload(array $resolved, array $gridState): array
     {
         $controller = $resolved['controller'];
@@ -1162,8 +1215,15 @@ class AdminLight extends Controller
         $message = $form->getMessage() ? ['text' => (string) $form->getMessage(), 'type' => (string) $form->getMessageType()] : null;
         $form->clearFormState();
 
+        // Report filters (filters[...]): the report's table needs them on every request.
+        $gridParams = [];
+        foreach ((array) $this->getRequest()->requestVar('filters') as $key => $value) {
+            if (is_scalar($value) && $value !== '') {
+                $gridParams["filters[$key]"] = (string) $value;
+            }
+        }
         $schema = SchemaBuilder::create(static::config()->get('show_if') ?: [])
-            ->setContext(['formPath' => $resolved['path'], 'formName' => $resolved['formName'], 'gridState' => $gridState])
+            ->setContext(['formPath' => $resolved['path'], 'formName' => $resolved['formName'], 'gridState' => $gridState, 'gridParams' => $gridParams])
             ->build($form->Fields());
 
         return [
@@ -1175,7 +1235,7 @@ class AdminLight extends Controller
                 'tabs' => $tabs,
                 'classicLink' => Controller::join_links(Director::baseURL(), 'admin', $resolved['path']),
             ],
-            'title' => $itemRequest ? (string) ($breadcrumbs ? end($breadcrumbs)['title'] : $form->getRecord()?->getTitle()) : ($controller->SectionTitle() ?: $controller->getTitle()),
+            'title' => !empty($resolved['title']) ? $resolved['title'] : ($itemRequest ? (string) ($breadcrumbs ? end($breadcrumbs)['title'] : $form->getRecord()?->getTitle()) : ($controller->SectionTitle() ?: $controller->getTitle())),
             'breadcrumbs' => $breadcrumbs,
             'nav' => $nav,
             'actions' => $this->formActions($form),

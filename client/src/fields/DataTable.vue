@@ -18,6 +18,8 @@ const props = defineProps({
 
 const tables = inject('dataTables', null);
 const data = ref(props.field.data);
+// Extra parameters of every table request (report filters), fixed for this table.
+const gridParams = props.field.data?.params || {};
 watch(() => props.field.data, (value) => { data.value = value; });
 
 const loading = ref(false);
@@ -101,7 +103,7 @@ async function reload(change = {}) {
   loading.value = true;
   error.value = '';
   try {
-    data.value = await get('/grid', { path: data.value.path, state: JSON.stringify(tables?.state || { [data.value.name]: next }) });
+    data.value = await get('/grid', { ...gridParams, path: data.value.path, state: JSON.stringify(tables?.state || { [data.value.name]: next }) });
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -218,6 +220,7 @@ async function runAction(row, action) {
   error.value = '';
   try {
     const result = await post('/grid-action', {
+      ...gridParams,
       path: data.value.path,
       state: JSON.stringify(tables?.state || {}),
       action: action.name,
@@ -271,7 +274,7 @@ async function linkExisting() {
   loading.value = true;
   error.value = '';
   try {
-    data.value = await post('/grid-action', { path: data.value.path, state: JSON.stringify(tables?.state || {}), action: 'link', id });
+    data.value = await post('/grid-action', { ...gridParams, path: data.value.path, state: JSON.stringify(tables?.state || {}), action: 'link', id });
     showToast(`Linked "${linkChoice.value.label}"`, 'success');
     linkChoice.value = null;
     tables?.changed(data.value.name);

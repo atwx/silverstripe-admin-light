@@ -4,6 +4,7 @@ import { adminLink, boot, dismissToast, pageLink, state, toasts, withLocale, wri
 import PagesSection from './sections/PagesSection.vue';
 import FormSection from './sections/FormSection.vue';
 import ModelSection from './sections/ModelSection.vue';
+import ReportSection from './sections/ReportSection.vue';
 
 const section = ref(null);
 // Path below the admin base, e.g. "security/users/EditForm/field/users/item/3".
@@ -162,6 +163,7 @@ onBeforeUnmount(() => {
       <PagesSection v-if="menuItem?.kind === 'pages'" ref="section" />
       <FormSection v-else-if="menuItem?.kind === 'form'" :key="menuItem.segment" ref="section" :segment="menuItem.segment" />
       <ModelSection v-else-if="menuItem?.kind === 'model'" :key="menuItem.segment" ref="section" :path="route" />
+      <ReportSection v-else-if="menuItem?.kind === 'report'" :key="menuItem.segment" ref="section" :path="route" />
       <p v-else class="al-empty">This section is not available.</p>
     </main>
     <!-- Class names of the classic admin's toasts (Behat steps look for them). -->

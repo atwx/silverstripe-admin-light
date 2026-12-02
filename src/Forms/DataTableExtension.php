@@ -47,7 +47,10 @@ class DataTableExtension extends Extension
             'hasData' => false,
             'readOnly' => $field->isReadonly(),
             'value' => null,
-            'data' => $data->describe($field, $path),
+            'data' => $data->describe($field, $path) + [
+                // Extra request parameters for the table's requests (report filters).
+                'params' => $context['gridParams'] ?? [],
+            ],
         ];
     }
 }
