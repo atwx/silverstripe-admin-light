@@ -97,8 +97,11 @@ export const login = reactive({ open: false, url: '' });
 let loginWaiters = [];
 
 function requestLogin() {
+  if (!boot.cmsLogin) {
+    return Promise.reject(new Error('Not logged in'));
+  }
   if (!login.open) {
-    const target = new URL('CMSSecurity/login', document.baseURI);
+    const target = new URL(boot.cmsLogin, window.location.origin);
     if (boot.tempID) {
       target.searchParams.set('tempid', boot.tempID);
     }

@@ -331,6 +331,7 @@ class AdminLight extends Controller
             'member' => Security::getCurrentUser()?->getName(),
             // Lets the login dialog after a session expiry ask only for the password.
             'tempID' => Security::getCurrentUser()?->TempIDHash,
+            'cmsLogin' => CMSSecurity::singleton()->enabled() ? CMSSecurity::singleton()->Link('login') : null,
             'locales' => $this->locales(),
             'locale' => $this->currentLocale(),
             'components' => $this->resourceMap(static::config()->get('components')),
