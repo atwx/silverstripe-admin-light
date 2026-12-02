@@ -2,6 +2,7 @@ import { defineAsyncComponent, markRaw } from 'vue';
 import { boot } from './api.js';
 import * as builtin from './fields/builtin.js';
 import SudoMode from './fields/SudoMode.vue';
+import HistoryViewerField from './fields/HistoryViewerField.vue';
 
 /**
  * Field component lookup.
@@ -70,6 +71,10 @@ export function resolveField(field) {
   // The sudo mode prompt is not part of the form data.
   if (field.component === 'SudoModePasswordField') {
     return { component: SudoMode, submit: false };
+  }
+  // The history of the record (also in readonly forms); no form data.
+  if ((field.classes || []).includes('SilverStripe\\VersionedAdmin\\Forms\\HistoryViewerField')) {
+    return { component: HistoryViewerField, submit: false };
   }
   for (const key of [field.renderer, ...(field.classes || []), field.component]) {
     if (key && boot.components?.[key]) {
