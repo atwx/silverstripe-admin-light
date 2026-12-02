@@ -4,7 +4,7 @@ import { boot, draftChanged, get, post, pageLink, showToast, state, withLocale }
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
-import PageHistory from './PageHistory.vue';
+import HistoryViewer from './HistoryViewer.vue';
 
 const props = defineProps({ id: { type: Number, required: true } });
 const emit = defineEmits(['saved', 'navigate']);
@@ -150,10 +150,17 @@ function switchForm(name) {
   }
 }
 
-/** After a rollback: back to the (rolled back) content. */
-function onReverted() {
-  which.value = 'content';
-  load();
+/**
+ * After a revert the history stays open (with its message); the header (title,
+ * state) and the content form follow the reverted draft.
+ */
+async function onReverted() {
+  try {
+    apply(await get(`/record/${props.id}`, { form: 'content' }));
+    loadKey.value++;
+  } catch (e) {
+    error.value = e.message;
+  }
 }
 
 const FORM_TABS = [
@@ -246,7 +253,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <!-- ID of the classic form error message (Behat). -->
     <p v-if="error" :id="'Form_EditForm_error'" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
- <PageHistory v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
+    <HistoryViewer v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
     <form v-else-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
       <FieldNodes :key="loadKey" :nodes="form.fields.value" />
     </form>

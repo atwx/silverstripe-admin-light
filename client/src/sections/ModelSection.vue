@@ -178,6 +178,18 @@ const defaultAction = computed(() => (payload.value?.actions || []).find((a) => 
   || (payload.value?.actions || []).find((a) => a.name === 'doSave')?.name);
 
 watch(() => [props.path, state.locale], load, { immediate: true });
+
+// Dropdowns that open another list on change (the archive's content type):
+// only a choice that differs from the loaded value navigates.
+const navigators = computed(() => form.fields.value.filter((node) => node.navigateOnChange));
+watch(() => navigators.value.map((node) => form.values[node.name]), (values) => {
+  navigators.value.forEach((node, index) => {
+    const value = values[index];
+    if (value && String(value) !== String(node.value ?? '')) {
+      navigate(node.navigateOnChange.replace(/\/+$/, '') + '/' + String(value).replace(/\\/g, '-'));
+    }
+  });
+});
 </script>
 
 <template>

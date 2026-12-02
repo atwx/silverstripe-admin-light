@@ -59,6 +59,7 @@ use SilverStripe\Security\Security;
 use SilverStripe\Security\SecurityToken;
 use SilverStripe\SiteConfig\SiteConfig;
 use SilverStripe\Versioned\Versioned;
+use SilverStripe\VersionedAdmin\Controllers\HistoryViewerController;
 use TractorCow\Fluent\Model\Locale;
 use TractorCow\Fluent\State\FluentState;
 
@@ -95,9 +96,12 @@ class AdminLight extends Controller
      */
     private static array $light_sections = [
         'pages' => 'pages',
-        // ArchiveAdmin is a ModelAdmin with its own list forms.
-        'archive' => 'classic',
     ];
+
+    private const ARCHIVE_ADMIN = 'SilverStripe\\VersionedAdmin\\ArchiveAdmin';
+
+    /** Path segment of the archive's "Other" tab (?others=1 in the classic admin). */
+    private const ARCHIVE_OTHERS = 'others';
 
     /**
      * Permission for the pages section and its API. The shell itself is open to
@@ -271,6 +275,11 @@ class AdminLight extends Controller
             if ($first) {
                 return $this->redirect($first['link']);
             }
+        }
+        // Classic link of the archive's "Other" tab (?others=1).
+        $segment = (string) $request->param('Section');
+        if ($request->getVar('others') && !$request->param('Action') && is_a((string) $this->sectionClass($segment), self::ARCHIVE_ADMIN, true)) {
+            return $this->redirect($this->Link($segment . '/' . self::ARCHIVE_OTHERS));
         }
         // All sections the light admin renders, also those without a menu item (my profile).
         $sections = [];
@@ -545,6 +554,38 @@ class AdminLight extends Controller
             }
         }
         return null;
+    }
+
+    /**
+     * The request with additional query parameters (for controllers that read
+     * them from their request, such as ArchiveAdmin's ?others=1).
+     */
+    protected function withGetVars(HTTPRequest $request, array $vars): HTTPRequest
+    {
+        $copy = new HTTPRequest($request->httpMethod(), $request->getURL(), $vars + $request->getVars(), $request->postVars(), $request->getBody());
+        foreach ($request->getHeaders() as $name => $value) {
+            $copy->addHeader($name, $value);
+        }
+        $copy->setSession($request->getSession());
+        $copy->setIP($request->getIP());
+        $copy->setScheme($request->getScheme());
+        return $copy;
+    }
+
+    /**
+     * Whether an archive list shows the "Other" tab: ?others=1, or one of the
+     * models listed there (chosen in its dropdown).
+     */
+    protected function isArchiveOthers(LeftAndMain $controller, ?string $tab): bool
+    {
+        if (!is_a($controller, self::ARCHIVE_ADMIN)) {
+            return false;
+        }
+        if ($tab === self::ARCHIVE_OTHERS) {
+            return true;
+        }
+        $class = str_replace('-', '\\', (string) $tab);
+        return $class !== '' && in_array($class, $controller->getVersionedModels('other'), true);
     }
 
     /**
@@ -1049,8 +1090,12 @@ class AdminLight extends Controller
             return $this->resolveReportPath((string) $segment, $parts, $request);
         }
         $tab = ($parts && $parts[0] !== 'EditForm') ? array_shift($parts) : null;
+        // The archive's "Other" tab is ?others=1 in the classic admin.
+        if ($tab === self::ARCHIVE_OTHERS && is_a((string) $this->sectionClass((string) $segment), self::ARCHIVE_ADMIN, true)) {
+            $request = $this->withGetVars($request, ['others' => '1']);
+        }
         try {
-            $controller = $this->sectionController((string) $segment, $request, $tab);
+            $controller = $this->sectionController((string) $segment, $request, $tab === self::ARCHIVE_OTHERS ? null : $tab);
         } catch (Throwable $e) {
             return $this->json(['error' => 'Not found'], 404);
         }
@@ -1197,11 +1242,21 @@ class AdminLight extends Controller
         $segment = (string) strtok($resolved['path'], '/');
 
         $tabs = [];
-        if ($controller instanceof ModelAdmin && count($controller->getManagedModels()) > 1) {
-            $current = $this->lightPath($controller->Link());
-            foreach ($controller->getManagedModels() as $tab => $options) {
-                $link = $this->lightPath($controller->getLinkForModelTab($tab));
-                $tabs[] = ['title' => (string) $options['title'], 'path' => $link, 'current' => $link === $current];
+        if ($controller instanceof ModelAdmin) {
+            // The tabs the classic ModelAdmin shows (ArchiveAdmin: Pages, Blocks,
+            // Files and "Other" instead of every versioned model).
+            $modelTabs = (fn () => $this->getManagedModelTabs())->call($controller);
+            if ($modelTabs->count() > 1) {
+                $parts = explode('/', $resolved['path']);
+                $current = $parts[0] . '/' . ($this->isArchiveOthers($controller, $parts[1] ?? null) ? self::ARCHIVE_OTHERS : ($parts[1] ?? ''));
+                foreach ($modelTabs as $modelTab) {
+                    $link = (string) $modelTab->Link;
+                    $path = $this->lightPath($link);
+                    if (str_contains($link, 'others=')) {
+                        $path .= '/' . self::ARCHIVE_OTHERS;
+                    }
+                    $tabs[] = ['title' => (string) $modelTab->Title, 'path' => $path, 'current' => $path === $current];
+                }
             }
         }
 
@@ -1396,72 +1451,113 @@ class AdminLight extends Controller
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    /**
-     * A page by ID: the draft, or for archived pages their latest version.
-     */
-    /**
-     * History of a page (the classic History tab).
-     * GET: the versions; with ?Version=N that version's fields (readonly).
-     * POST Version=N: roll the draft back to that version (CMSMain::doRollback()).
+     * History of a versioned record (the classic history viewer), ?class= (a
+     * versioned DataObject class, "-" as namespace separator; default SiteTree).
+     * GET: the versions; ?Version=N that version's fields (readonly);
+     * ?From=N&To=M the comparison of two versions (diff).
+     * POST Version=N: roll the draft back to that version.
      */
     public function apiHistory(HTTPRequest $request): HTTPResponse
     {
-        if (!Permission::check(static::config()->get('required_permission'))) {
+        $class = $this->historyClass((string) $request->requestVar('class'));
+        if (!$class) {
+            return $this->json(['error' => 'Not a versioned record class'], 400);
+        }
+        if (is_a($class, SiteTree::class, true) && !Permission::check(static::config()->get('required_permission'))) {
             return $this->json(['error' => 'No access to pages'], 403);
         }
         $id = (int) $request->param('ID');
-        $record = $this->findPage($id);
-        if (!$record || !$record->canView()) {
-            return $this->json(['error' => 'Page not found'], 404);
+        $latest = $id ? Versioned::get_latest_version($class, $id) : null;
+        if (!$latest || !$latest->canView()) {
+            return $this->json(['error' => 'Record not found'], 404);
         }
         $version = (int) $request->requestVar('Version');
 
+        // Revert: the draft becomes a copy of the version (like the classic history viewer).
         if ($request->isPOST()) {
             if (!SecurityToken::inst()->checkRequest($request)) {
                 return $this->json(['error' => 'Session expired, please reload'], 400);
             }
-            $latest = Versioned::get_latest_version(SiteTree::class, $id);
-            if (!$latest || !$latest->canEdit()) {
-                return $this->json(['error' => 'No permission to edit this page'], 403);
+            if (!$latest->canEdit()) {
+                return $this->json(['error' => 'No permission to edit this record'], 403);
             }
-            if (!$version || !Versioned::get_version(SiteTree::class, $id, $version)) {
+            if (!$version || !Versioned::get_version($class, $id, $version)) {
                 return $this->json(['error' => 'Unknown version'], 400);
             }
             $latest->rollbackRecursive($version);
             return $this->json([
-                'toast' => _t(LeftAndMain::class . '.ROLLEDBACK_VERSION', 'Rolled back to version #{version}.', ['version' => $version]),
+                'message' => sprintf('Successfully reverted to version %s', $version),
             ]);
         }
 
-        if ($version) {
-            $old = Versioned::get_version(SiteTree::class, $id, $version);
-            if (!$old || !$old->canView()) {
+        // One version (readonly) or the comparison of two (diff), as the
+        // classic history viewer builds them.
+        $from = (int) $request->requestVar('From');
+        $to = (int) $request->requestVar('To');
+        if ($version || ($from && $to)) {
+            $viewer = HistoryViewerController::create();
+            $viewer->setRequest($request);
+            try {
+                $form = $version
+                    ? $viewer->getVersionForm(['RecordClass' => $class, 'RecordID' => $id, 'RecordVersion' => $version])
+                    : $viewer->getCompareForm([
+                        'RecordClass' => $class,
+                        'RecordID' => $id,
+                        'RecordVersionFrom' => min($from, $to),
+                        'RecordVersionTo' => max($from, $to),
+                    ]);
+            } catch (HTTPResponse_Exception $e) {
+                return $this->json(['error' => 'Unknown version'], $e->getResponse()->getStatusCode());
+            }
+            if (!$form) {
                 return $this->json(['error' => 'Unknown version'], 404);
             }
-            $form = $this->dataForm($old, $old->getCMSFields(), 'HistoryForm');
-            $form->makeReadonly();
             return $this->json([
-                'version' => $version,
+                'formId' => $form->FormName(),
                 'fields' => $this->schema($form),
-                'canRevert' => (bool) $record->canEdit(),
             ]);
         }
 
+        $limit = 100;
+        $page = max(1, (int) $request->getVar('page'));
+        $list = Versioned::get_all_versions($class, $id);
+        $total = $list->count();
         $versions = [];
-        foreach (Versioned::get_all_versions(SiteTree::class, $id)->sort('Version', 'DESC')->limit(100) as $item) {
+        foreach ($list->sort('Version', 'DESC')->limit($limit, ($page - 1) * $limit) as $item) {
             $author = $item->AuthorID ? Member::get()->byID($item->AuthorID) : null;
             $versions[] = [
                 'version' => (int) $item->Version,
-                'title' => (string) $item->Title,
+                'deleted' => (bool) $item->WasDeleted,
+                'draft' => (bool) $item->WasDraft,
                 'published' => (bool) $item->WasPublished,
-                'draft' => !$item->WasPublished,
-                'date' => (string) $item->dbObject('LastEdited')->Nice(),
+                'liveVersion' => (bool) $item->isLiveVersion(),
+                'latestDraftVersion' => (bool) $item->isLatestDraftVersion(),
+                'lastEdited' => (string) $item->LastEdited,
                 'author' => $author ? $author->getName() : null,
             ];
         }
-        return $this->json(['versions' => $versions]);
+        return $this->json([
+            'versions' => $versions,
+            'total' => $total,
+            'pageSize' => $limit,
+            'title' => $latest->getTitle(),
+            'canRevert' => (bool) $latest->canEdit(),
+        ]);
+    }
+
+    /**
+     * The record class for the history API: a versioned DataObject subclass,
+     * SiteTree by default.
+     *
+     * @return class-string<DataObject>|null
+     */
+    protected function historyClass(string $class): ?string
+    {
+        $class = $class === '' ? SiteTree::class : str_replace('-', '\\', $class);
+        if (!class_exists($class) || !is_a($class, DataObject::class, true) || !DataObject::has_extension($class, Versioned::class)) {
+            return null;
+        }
+        return $class;
     }
 
     /**

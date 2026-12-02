@@ -408,6 +408,25 @@ textarea.al-input { resize: vertical; }
 /* Page history */
 .al-history__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 .al-history__bar h2 { font-size: 16px; margin: 0; }
+.al-alert--success { background: #ecfdf3; color: var(--al-ok); }
+.al-alert--info { background: #eaf3fc; color: #0a4f96; }
+/* History viewer */
+.history-viewer__row { cursor: pointer; }
+.history-viewer__row:hover { background: var(--al-surface-2); }
+.history-viewer__row--comparison-selected, .history-viewer__row--comparison-selected:hover { background: #eaf3fc; box-shadow: inset 3px 0 0 var(--al-accent); }
+.history-viewer__version-link { font: inherit; font-weight: 600; color: var(--al-accent); background: none; border: 0; padding: 2px 6px; border-radius: 4px; cursor: pointer; min-width: 2em; }
+.history-viewer__version-link:focus-visible { outline: 2px solid var(--al-accent); outline-offset: 1px; }
+.history-viewer__version-state .text-muted { color: var(--al-muted); margin-left: 0.3em; }
+.history-viewer__version-state .badge { margin-left: 0.4em; }
+.history-viewer__actions { text-align: right; width: 1%; }
+.history-viewer__actions-dropdown { position: relative; display: inline-block; }
+.history-viewer__actions-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--al-surface); border: 1px solid var(--al-border); border-radius: var(--al-radius); box-shadow: 0 6px 20px rgba(16, 24, 40, 0.12); padding: 10px 12px; white-space: nowrap; font-weight: 400; color: var(--al-text); text-align: left; }
+.history-viewer__compare-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.history-viewer__version-detail--compare { margin-top: 20px; }
+.al-history__compare-title { font-size: 16px; margin: 0 0 12px; }
+.history-viewer del { background: #fdecea; color: var(--al-danger); }
+.history-viewer ins { background: #ecfdf3; color: var(--al-ok); }
+.al-btn--icon { padding: 4px 6px; line-height: 0; }
 .al-editor__switch .al-segments { flex-wrap: wrap; max-width: 100%; }
 
 /* Reports */

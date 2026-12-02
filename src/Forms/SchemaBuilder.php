@@ -253,6 +253,12 @@ class SchemaBuilder
         if ($field instanceof TreeDropdownField) {
             $node['data'] = array_merge($node['data'] ?? [], $this->treeData($field));
         }
+        // ArchiveAdmin's content type dropdown opens the archive of the chosen
+        // model (<archive link>/<Model-Class>): the light path of that link.
+        if ($url = $field->getAttribute('data-others-archive-url')) {
+            $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+            $node['navigateOnChange'] = preg_replace('#^(.*/)?admin/#', '', $path . '/');
+        }
         // Extensions add data for their field types (see Elemental support).
         $this->extend('updateFieldSchema', $node, $field);
         return $node;

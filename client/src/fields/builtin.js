@@ -181,6 +181,9 @@ export const ReadonlyValue = {
   ...common,
   name: 'ReadonlyValue',
   setup(props) {
+    // The history viewer shows values as readonly inputs (like the classic
+    // version form); elsewhere they are text, as in the classic ReadonlyField.
+    const asInputs = inject('alReadonlyInputs', false);
     return () => {
       const field = props.field;
       if (field.component === 'HtmlReadonlyField') {
@@ -190,6 +193,12 @@ export const ReadonlyValue = {
       const match = options(field).find((option) => String(option.value) === String(value));
       if (match) {
         value = match.title;
+      }
+      if (asInputs) {
+        const text = value === null || value === undefined ? '' : String(value);
+        return text.includes('\n')
+          ? h('textarea', { id: field.id, class: 'al-input al-readonly', readonly: true, rows: 3, value: text })
+          : h('input', { id: field.id, class: 'al-input al-readonly', type: 'text', readonly: true, '^value': text });
       }
       // A <p> with ID and "readonly" class like the classic ReadonlyField;
       // empty values read "('none')" as there.
