@@ -828,9 +828,10 @@ function statusOf(item) {
 </script>
 
 <template>
-  <section class="al-files" :class="{ 'has-editor': !!editId, 'al-files--select': isSelect }" :aria-busy="loading">
+  <!-- "cms-content AssetAdmin", "breadcrumb__container": classic classes of the files section (Behat). -->
+  <section class="al-files" :class="{ 'has-editor': !!editId, 'al-files--select': isSelect, 'cms-content AssetAdmin': !isSelect }" :aria-busy="loading">
     <div class="al-files__main">
-      <header class="al-editor__header al-files__header">
+      <header class="al-editor__header al-files__header breadcrumb__container">
         <!-- "breadcrumb__item(-title)": classes of the classic breadcrumbs (Behat). -->
         <nav class="al-breadcrumbs breadcrumbs-wrapper" aria-label="Breadcrumbs">
           <ol>
