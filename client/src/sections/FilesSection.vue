@@ -221,8 +221,13 @@ function clearSelection() {
 }
 
 function setView(value) {
+  const hadFocus = ['button-view-table', 'button-view-tile'].includes(document.activeElement?.id);
   view.value = value;
   resetRoving();
+  // The toggle is replaced by its counterpart: keep the focus on it.
+  if (hadFocus) {
+    nextTick(() => document.getElementById(value === 'table' ? 'button-view-tile' : 'button-view-table')?.focus());
+  }
   if (!isSelect) {
     const url = new URL(window.location.href);
     if (value === 'table') {
@@ -470,7 +475,14 @@ function onEditorDeleted() {
   load();
 }
 function closeEditor() {
+  const key = `i${editId.value}`;
   goTo(folderPath(folderId.value));
+  // Back to the item the editor was opened from.
+  nextTick(() => {
+    if (navKeys.value.includes(key)) {
+      focusKey(key);
+    }
+  });
 }
 function onEditorDelete(record) {
   askDelete([record.id]);
@@ -793,10 +805,13 @@ function statusOf(item) {
               <option value="lastEdited,asc">Oldest</option>
             </select>
           </label>
-          <div class="al-segments al-segments--small" role="group" aria-label="View">
-            <button id="button-view-tile" type="button" title="Show as tiles" :aria-pressed="view === 'grid'" :class="{ 'is-active': view === 'grid' }" @click="setView('grid')">Tiles</button>
-            <button id="button-view-table" type="button" title="Show as table" :aria-pressed="view === 'table'" :class="{ 'is-active': view === 'table' }" @click="setView('table')">Table</button>
-          </div>
+          <!-- One button that switches to the other view (ids of the classic buttons, Behat). -->
+          <button v-if="view === 'grid'" id="button-view-table" type="button" class="al-btn" title="Show as table" @click="setView('table')">
+            <span class="al-btn__icon font-icon-list" aria-hidden="true"></span>Table view
+          </button>
+          <button v-else id="button-view-tile" type="button" class="al-btn" title="Show as tiles" @click="setView('grid')">
+            <span class="al-btn__icon font-icon-thumbnails" aria-hidden="true"></span>Tile view
+          </button>
         </div>
 
         <!-- "AssetSearchForm_searchbox", "SearchBox__name", ".search-form": the classic search (Behat). -->
