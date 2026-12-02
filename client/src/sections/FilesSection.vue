@@ -100,7 +100,20 @@ const appliedTags = computed(() => {
   return tags;
 });
 
-const items = computed(() => folder.value?.children?.nodes || []);
+// Files uploaded here stay in front (as in the classic gallery) until the
+// folder, page or sort order changes, even if they sort onto another page.
+const recent = ref([]);
+const items = computed(() => {
+  const nodes = folder.value?.children?.nodes || [];
+  const recentIds = new Set(recent.value.map((item) => item.id));
+  const byId = new Map(nodes.map((item) => [item.id, item]));
+  return [
+    ...nodes.filter((item) => item.type === 'folder'),
+    // Fresh data when the file is on this page too.
+    ...recent.value.map((item) => byId.get(item.id) || item),
+    ...nodes.filter((item) => item.type !== 'folder' && !recentIds.has(item.id)),
+  ];
+});
 /** Picker: files the field accepts (an image field only images). */
 function selectable(item) {
   return item.type !== 'folder' && (props.kind !== 'image' || item.category === 'image');
@@ -176,6 +189,7 @@ watch(folderId, (value, old) => {
     page.value = 1;
     selected.value = [];
     uploads.value = [];
+    recent.value = [];
     // Opening a folder (also from search results) shows its content.
     applied.value = null;
     resetRoving();
@@ -252,6 +266,7 @@ function sortState(field) {
 }
 
 function setSort(value) {
+  recent.value = [];
   sort.value = value;
   page.value = 1;
   load();
@@ -259,6 +274,7 @@ function setSort(value) {
 
 async function setPage(value) {
   page.value = Math.min(Math.max(1, value), pageCount.value);
+  recent.value = [];
   resetRoving();
   await load();
   // Like the classic gallery: focus moves to the new page's content (the
@@ -335,6 +351,7 @@ async function uploadFiles(list) {
       const data = await upload('/assets/upload', formData);
       entry.done = true;
       entry.fileId = data.file?.id || null;
+      entry.file = data.file || null;
     } catch (e) {
       entry.error = e.message || 'Failed to upload file';
     }
@@ -344,10 +361,14 @@ async function uploadFiles(list) {
   const failed = uploads.value.filter((entry) => entry.error);
   uploads.value = uploads.value.filter((entry) => !entry.done);
   if (target === folderId.value) {
+    recent.value = [...finished.map((entry) => entry.file).filter(Boolean).reverse(), ...recent.value];
     await load();
-    // Focus follows the new file (or the failed upload) in the gallery.
     const last = finished.at(-1);
-    if (last?.fileId && items.value.some((item) => item.id === last.fileId)) {
+    // In the table, a single upload opens in the editor; otherwise focus
+    // follows the new file (or the failed upload) in the gallery.
+    if (view.value === 'table' && list.length === 1 && last?.fileId) {
+      goTo(filePath(last.fileId));
+    } else if (last?.fileId && items.value.some((item) => item.id === last.fileId)) {
       focusKey(`i${last.fileId}`);
     } else if (failed.length) {
       focusKey(uploadKey(failed.at(-1)));
@@ -401,6 +422,9 @@ async function bulk(action, ids, extra = {}) {
   try {
     const data = await post('/assets/bulk', { _action: action, ids, ...extra });
     clearSelection();
+    if (action === 'delete' || action === 'move') {
+      recent.value = recent.value.filter((item) => !ids.includes(item.id));
+    }
     if (action === 'delete' && ids.includes(editId.value)) {
       goTo(folderPath(folderId.value), { force: true });
     }

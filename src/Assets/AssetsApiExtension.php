@@ -206,7 +206,20 @@ class AssetsApiExtension extends Extension
             return $this->error($e->getResponse());
         }
         $data = json_decode((string) $response->getBody(), true) ?: [];
-        return $this->owner->json(['file' => $data[0] ?? null]);
+        $info = $data[0] ?? null;
+        $file = $info ? File::get()->byID((int) $info['id']) : null;
+        if ($file) {
+            // The fields the gallery needs (as AssetAdminOpen lists files).
+            $info += [
+                'type' => 'file',
+                'name' => (string) $file->Name,
+                'parentId' => (int) $file->ParentID,
+                'canEdit' => (bool) $file->canEdit(),
+                'canDelete' => (bool) $file->canDelete(),
+                'lastEdited' => (string) $file->LastEdited,
+            ];
+        }
+        return $this->owner->json(['file' => $info]);
     }
 
     /**
