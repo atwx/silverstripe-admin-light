@@ -184,7 +184,7 @@ async function load() {
       folder.value = data;
       if (focusGalleryAfterLoad) {
         focusGalleryAfterLoad = false;
-        nextTick(() => galleryEl.value?.focus());
+        nextTick(focusContainer);
       }
       // Keep only selected items that are still listed.
       selected.value = selected.value.filter((id) => data.children?.nodes?.some((item) => item.id === id));
@@ -694,21 +694,27 @@ function activate(key) {
         const next = navKeys.value[Math.min(index, navKeys.value.length - 1)];
         if (next) {
           focusKey(next);
+        } else {
+          focusContainer();
         }
       });
     }
     return;
   }
   const item = itemFor(key);
-  if (item) {
-    open(item);
+  if (item?.type === 'folder') {
     // Into a folder: focus goes to its content (as in the classic gallery).
-    if (item.type === 'folder') {
-      focusGalleryAfterLoad = true;
-    }
+    focusGalleryAfterLoad = true;
+    goTo(browsePath(item.id), { focus: false });
+  } else if (item) {
+    open(item);
   }
 }
 let focusGalleryAfterLoad = false;
+/** The gallery as a whole, or the empty-folder notice. */
+function focusContainer() {
+  (galleryEl.value || document.querySelector('.gallery__no-item-notice'))?.focus();
+}
 
 function onGalleryKeydown(event) {
   const itemEl = event.target.closest('[data-key]');
@@ -839,7 +845,7 @@ function statusOf(item) {
           <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
         </div>
         <div class="al-files__toolbar" role="toolbar" aria-label="Files">
-          <button v-if="folder?.canCreate" type="button" class="al-btn" @click="startCreate">
+          <button v-if="folder?.canCreate" id="add-folder-button" type="button" class="al-btn" @click="startCreate">
             <span class="al-btn__icon font-icon-folder-add" aria-hidden="true"></span>Add new folder
           </button>
           <label v-if="folder?.canUpload" class="al-btn al-btn--primary al-files__upload">
@@ -942,7 +948,8 @@ function statusOf(item) {
       >
         <p v-if="dragOver" class="al-files__drop-hint" aria-hidden="true">Drop files here to upload</p>
         <p v-if="loading && !folder" class="al-empty">Loading…</p>
-        <p v-else-if="folder && !items.length && !uploads.length" class="al-empty">No items found</p>
+        <!-- Focusable, so keyboard focus has a place in an empty folder ("gallery__no-item-notice": classic class). -->
+        <p v-else-if="folder && !items.length && !uploads.length" class="al-empty gallery__no-item-notice" tabindex="-1">No items found</p>
 
         <p id="al-files-keys" class="al-visually-hidden">Arrow keys move, Enter opens, Space selects.</p>
         <!-- Tiles: a listbox with one tab stop; folders and files as groups. -->
@@ -978,7 +985,7 @@ function statusOf(item) {
               <!-- Not a form control: the option carries the selection (Space). -->
               <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
               <!-- The selection box sits in the title, as in the classic gallery (Behat finds it there). -->
-              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item); focusKey(keyOf(item))"></label>{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
               <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
             </div>
           </div>
@@ -1023,7 +1030,7 @@ function statusOf(item) {
                 <span v-if="statusOf(item)" class="gallery-item__status file-status-icon" :class="`file-status-icon--${statusOf(item).key}`" aria-hidden="true">{{ statusOf(item).title }}</span>
               </span>
               <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
-              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item); focusKey(keyOf(item))"></label>{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
             </div>
             </template>
           </div>
@@ -1143,7 +1150,7 @@ function statusOf(item) {
         <p v-for="message in createErrors" :key="message" class="al-alert al-alert--error" role="alert">{{ message }}</p>
         <div class="al-field">
           <label class="al-label" for="Form_folderCreateForm_Name">Name</label>
-          <input id="Form_folderCreateForm_Name" v-model="newFolderName" name="Name" class="al-input" type="text" required>
+          <input id="Form_folderCreateForm_Name" v-model="newFolderName" name="Name" class="al-input" type="text" required autofocus>
         </div>
         <div class="al-modal__actions">
           <button type="submit" class="al-btn al-btn--primary" :disabled="!newFolderName.trim()">Create</button>
