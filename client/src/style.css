@@ -505,7 +505,7 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-files__table tr:focus-visible, .al-files__table td:focus-visible { outline: 3px solid var(--al-accent); outline-offset: -3px; }
 .al-files__sort-button { border: 0; background: none; padding: 0; font: inherit; color: inherit; font-weight: 600; cursor: pointer; }
 .al-files__sort-button:hover, .al-files__sort-button:focus-visible { color: var(--al-accent); }
-.al-files__table .gallery__table-image { display: grid; place-items: center; width: 44px; height: 33px; object-fit: cover; border-radius: 3px; background: #eef1f4; color: #c79a2d; font-size: 10px; font-weight: 700; }
+.al-files__table .gallery__table-image { display: grid; place-items: center; width: 44px; height: 33px; object-fit: cover; border-radius: 3px; background: #eef1f4; color: #7a5a10; font-size: 10px; font-weight: 700; }
 .al-files__table .gallery__table-image--error { background: #fdecea; }
 .al-files__pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
 .al-file-editor { overflow-x: hidden; scroll-padding-bottom: 80px; flex: 0 0 380px; max-width: 45%; border-left: 1px solid var(--al-border); background: var(--al-surface); display: flex; flex-direction: column; position: sticky; top: 0; max-height: 100vh; overflow: auto; }
