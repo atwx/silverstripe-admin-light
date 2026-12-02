@@ -67,9 +67,11 @@ async function move(source, target, mode) {
 }
 
 function renderBadges(node, nodeElem) {
-  // Page type of the row, as on the classic tree's nodes (data-recordtype).
-  if (node.data.className) {
-    nodeElem.dataset.recordtype = node.data.className;
+  // Page type on the row (with the status classes), as on the classic
+  // tree's nodes (data-recordtype).
+  const row = nodeElem.closest('.wb-row');
+  if (row && node.data.className) {
+    row.dataset.recordtype = node.data.className;
   }
   nodeElem.querySelector('.al-tree__badges')?.remove();
   const badges = (node.data.badges || []).filter((badge) => badge.text);
