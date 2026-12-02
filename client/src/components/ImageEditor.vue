@@ -76,13 +76,15 @@ function draw() {
   }
   const maxWidth = Math.min(stage.value?.clientWidth || 640, 640);
   const maxHeight = 420;
-  const scale = Math.min(maxWidth / working.value.width, maxHeight / working.value.height, 1) || 1;
+  // Small images are shown enlarged (up to 6x), large ones fit the stage.
+  const scale = Math.min(maxWidth / working.value.width, maxHeight / working.value.height, 6) || 1;
   view.scale = scale;
   view.width = Math.round(working.value.width * scale);
   view.height = Math.round(working.value.height * scale);
   el.width = view.width;
   el.height = view.height;
   const ctx = el.getContext('2d');
+  ctx.imageSmoothingEnabled = scale < 1;
   ctx.save();
   ctx.translate(view.width / 2, view.height / 2);
   ctx.rotate((rotate.value * Math.PI) / 180);
