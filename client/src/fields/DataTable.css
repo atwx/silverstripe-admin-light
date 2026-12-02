@@ -177,3 +177,6 @@
 .al-dt__link .al-search-dd {
   flex: 1;
 }
+
+/* Status badges after a title in a cell (e.g. report tables) */
+.al-dt td .badge { margin-left: 0.4em; }
