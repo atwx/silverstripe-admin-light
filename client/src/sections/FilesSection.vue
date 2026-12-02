@@ -887,12 +887,13 @@ function statusOf(item) {
               :aria-labelledby="`item-title-${item.id}`"
               :tabindex="itemTabindex(keyOf(item))"
               @pointerdown="onItemPointerdown($event, item)"
+              @dragstart.prevent
               @click="onItemClick(item)"
             >
               <!-- Not a form control: the option carries the selection (Space). -->
               <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
               <!-- The selection box sits in the title, as in the classic gallery (Behat finds it there). -->
-              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
               <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
             </div>
           </div>
@@ -927,15 +928,16 @@ function statusOf(item) {
               :aria-labelledby="`item-title-${item.id}`"
               :tabindex="itemTabindex(keyOf(item))"
               @pointerdown="onItemPointerdown($event, item)"
+              @dragstart.prevent
               @click="onItemClick(item)"
             >
               <span class="gallery-item__preview">
-                <img v-if="item.thumbnail" class="gallery-item__thumb" :src="item.thumbnail" alt="" loading="lazy">
+                <img v-if="item.thumbnail" class="gallery-item__thumb" draggable="false" :src="item.thumbnail" alt="" loading="lazy">
                 <span v-else class="gallery-item__thumb gallery-item__thumb--file" aria-hidden="true">{{ (item.extension || '').toUpperCase() }}</span>
                 <span v-if="statusOf(item)" class="gallery-item__status file-status-icon" :class="`file-status-icon--${statusOf(item).key}`" aria-hidden="true">{{ statusOf(item).title }}</span>
               </span>
               <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted file-status-icon__icon font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
-              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
+              <div :id="`item-title-${item.id}`" class="gallery-item__title"><label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" aria-hidden="true" @click.stop.prevent="toggle(item)"></label>{{ item.title }}<span v-if="statusOf(item)" class="al-visually-hidden"> ({{ statusOf(item).title }})</span><span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
             </div>
           </div>
         </div>
