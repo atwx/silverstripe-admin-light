@@ -508,7 +508,7 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-files__table .gallery__table-image { display: grid; place-items: center; width: 44px; height: 33px; object-fit: cover; border-radius: 3px; background: #eef1f4; color: #c79a2d; font-size: 10px; font-weight: 700; }
 .al-files__table .gallery__table-image--error { background: #fdecea; }
 .al-files__pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
-.al-file-editor { flex: 0 0 380px; max-width: 45%; border-left: 1px solid var(--al-border); background: var(--al-surface); display: flex; flex-direction: column; position: sticky; top: 0; max-height: 100vh; overflow: auto; }
+.al-file-editor { scroll-padding-bottom: 80px; flex: 0 0 380px; max-width: 45%; border-left: 1px solid var(--al-border); background: var(--al-surface); display: flex; flex-direction: column; position: sticky; top: 0; max-height: 100vh; overflow: auto; }
 .al-file-editor__head { display: flex; align-items: center; gap: 8px; padding: 16px 16px 8px; }
 .al-file-editor__title { flex: 1; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .al-file-editor__title:focus { outline: none; }

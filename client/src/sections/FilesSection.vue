@@ -51,7 +51,11 @@ const loading = ref(false);
 const error = ref('');
 const page = ref(1);
 const sort = ref('title,asc');
-const view = ref(({ table: 'table', tile: 'grid' })[new URLSearchParams(window.location.search).get('view')] || readPref('view') || 'grid');
+// Tiles or table; in the URL (?view=table) like in the classic admin.
+const view = ref(!isSelectMode() && new URLSearchParams(window.location.search).get('view') === 'table' ? 'table' : 'grid');
+function isSelectMode() {
+  return props.mode === 'select';
+}
 // Uploads in progress or failed (shown in front of the folder's files).
 const uploads = ref([]);
 let uploadSeq = 0;
@@ -63,20 +67,6 @@ const galleryEl = ref(null);
 const activeKey = ref(null);
 const activeCol = ref(null);
 
-function readPref(key) {
-  try {
-    return window.localStorage.getItem(`al-files-${key}`);
-  } catch {
-    return null;
-  }
-}
-function writePref(key, value) {
-  try {
-    window.localStorage.setItem(`al-files-${key}`, value);
-  } catch {
-    // Not persisted.
-  }
-}
 
 // Search: name and the advanced filters, applied to the whole library
 // (or the current folder only).
@@ -220,7 +210,15 @@ function clearSelection() {
 function setView(value) {
   view.value = value;
   resetRoving();
-  writePref('view', value);
+  if (!isSelect) {
+    const url = new URL(window.location.href);
+    if (value === 'table') {
+      url.searchParams.set('view', 'table');
+    } else {
+      url.searchParams.delete('view');
+    }
+    window.history.replaceState(window.history.state, '', url);
+  }
 }
 
 function sortBy(field) {
@@ -704,6 +702,9 @@ defineExpose({ dirty });
 
 function sizeLabel(bytes) {
   if (!bytes) return '';
+  // AssetAdmin sends the size already formatted ("12 KB").
+  if (typeof bytes === 'string' && !/^\d+$/.test(bytes)) return bytes;
+  bytes = Number(bytes);
   const units = ['B', 'KB', 'MB', 'GB'];
   let size = bytes;
   let unit = 0;
@@ -742,7 +743,7 @@ function statusOf(item) {
         <div class="al-editor__title breadcrumb__item--last">
           <!-- Also a drop target: dragging items here moves them up a level. -->
           <span v-if="folderId" class="gallery__back-container">
-          <button type="button" class="al-btn al-btn--small gallery__back gallery-item__droppable" :class="{ 'is-drop-target': drag.target === (folder?.parentId || 0) }" :data-drop-folder="folder?.parentId || 0" aria-label="Back to the parent folder" title="Navigate up a level" @click="goTo(folderPath(folder?.parentId || 0))">←</button>
+          <button type="button" class="al-btn al-btn--small gallery__back gallery-item__droppable" :class="{ 'is-drop-target': drag.target === (folder?.parentId || 0) }" :data-drop-folder="folder?.parentId || 0" aria-label="Back" title="Navigate up a level" @click="goTo(folderPath(folder?.parentId || 0))">←</button>
           </span>
           <!-- The current folder ends the breadcrumbs ("breadcrumb__item-title", classic class). -->
           <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
@@ -763,10 +764,10 @@ function statusOf(item) {
           <label class="al-files__sort gallery__sort">
             <span class="al-visually-hidden">Sort by</span>
             <select class="al-input" :value="sort" @change="setSort($event.target.value)">
-              <option value="title,asc">Title A–Z</option>
-              <option value="title,desc">Title Z–A</option>
-              <option value="lastEdited,desc">Newest first</option>
-              <option value="lastEdited,asc">Oldest first</option>
+              <option value="title,asc">Title A-Z</option>
+              <option value="title,desc">Title Z-A</option>
+              <option value="lastEdited,desc">Newest</option>
+              <option value="lastEdited,asc">Oldest</option>
             </select>
           </label>
           <div class="al-segments al-segments--small" role="group" aria-label="View">
