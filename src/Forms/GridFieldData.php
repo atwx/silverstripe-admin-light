@@ -18,6 +18,7 @@ use SilverStripe\Forms\GridField\GridFieldImportButton;
 use SilverStripe\Forms\GridField\GridFieldDataColumns;
 use SilverStripe\Forms\GridField\GridFieldDetailForm;
 use SilverStripe\Forms\GridField\GridFieldEditButton;
+use SilverStripe\Forms\GridField\GridFieldViewButton;
 use SilverStripe\Forms\GridField\GridFieldFilterHeader;
 use SilverStripe\Forms\GridField\GridFieldPaginator;
 use SilverStripe\Forms\GridField\GridFieldSortableHeader;
@@ -124,6 +125,10 @@ class GridFieldData
                 'id' => $id,
                 'cells' => $cells,
                 'link' => $detail && $id ? $path . '/item/' . $id : null,
+                // "View" where the record cannot be edited here (e.g. archived records).
+                'openLabel' => $config->getComponentByType(GridFieldEditButton::class) && (!$record->hasMethod('canEdit') || $record->canEdit())
+                    ? _t('SilverStripe\\Forms\\GridField\\GridFieldEditButton.EDIT', 'Edit')
+                    : _t('SilverStripe\\Forms\\GridField\\GridFieldViewButton.VIEW', 'View'),
                 'actions' => $this->rowActions($gridField, $record, $detail && $id ? $path . '/item/' . $id : null),
             ];
         }
@@ -280,7 +285,8 @@ class GridFieldData
             } catch (Throwable $e) {
                 continue;
             }
-            if ($component instanceof GridFieldEditButton) {
+            // View opens the record form like Edit (its readonly version).
+            if ($component instanceof GridFieldEditButton || $component instanceof GridFieldViewButton) {
                 if ($link) {
                     $actions[] = ['type' => 'edit', 'title' => $title, 'link' => $link, 'group' => $group];
                 }

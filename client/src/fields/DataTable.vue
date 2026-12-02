@@ -441,7 +441,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
             <td v-for="(cell, index) in row.cells" :key="data.columns[index]?.name || index" :class="`col-${(data.columns[index]?.name || '').replace(/\./g, '-')}`" v-html="cell"></td>
             <td v-if="hasActions" class="al-dt__actions">
               <!-- Rows open on click; this link is the way in for keyboard and screen readers. -->
-              <a v-if="row.link" class="al-btn al-btn--small al-dt__open" :href="adminLink(row.link)" :aria-label="`Edit ${rowLabel(row)}`" @click.prevent="navigate(row.link)">Edit</a>
+              <a v-if="row.link" class="al-btn al-btn--small al-dt__open" :href="adminLink(row.link)" :aria-label="`${row.openLabel || 'Edit'} ${rowLabel(row)}`" @click.prevent="navigate(row.link)">{{ row.openLabel || 'Edit' }}</a>
               <template v-if="row.actions.some((action) => action.type !== 'edit')">
                 <button
                   :id="`${menuId(row)}__toggle`"
