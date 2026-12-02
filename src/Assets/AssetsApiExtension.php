@@ -170,8 +170,10 @@ class AssetsApiExtension extends Extension
         $admin = $this->assetAdmin($request);
         $parentId = (int) $request->postVar('ParentID');
         $form = $admin->getFolderCreateForm($parentId);
-        // Only the name: other fields keep their defaults (permission types).
-        $form->loadDataFrom(['Name' => (string) $request->postVar('Name')], Form::MERGE_DEFAULT, ['Name']);
+        // createfolder() saves every field of the form: start from a new folder's
+        // defaults (permission types "Inherit"), then the name.
+        $form->loadDataFrom(Folder::create());
+        $form->loadDataFrom(['Name' => (string) $request->postVar('Name'), 'ParentID' => $parentId], Form::MERGE_DEFAULT, ['Name', 'ParentID']);
         $result = $form->validate();
         if (!$result->isValid()) {
             return $this->owner->json(['errors' => FormSchema::singleton()->getErrors($result)], 422);
