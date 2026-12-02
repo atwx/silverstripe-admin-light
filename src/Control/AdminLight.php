@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Control;
 
+use SilverStripe\Forms\GridField\GridFieldPrintButton;
+use SilverStripe\Forms\GridField\GridFieldExportButton;
 use SilverStripe\Reports\Report;
 use SilverStripe\Reports\ReportAdmin;
 use SilverStripe\Security\Member;
@@ -161,6 +163,7 @@ class AdminLight extends Controller
         'apiMovePage',
         'apiBatchAction',
         'apiHistory',
+        'apiGridExport',
     ];
 
     private static array $url_handlers = [
@@ -169,6 +172,7 @@ class AdminLight extends Controller
         'api/section/$Segment!' => 'apiSection',
         'api/form' => 'apiForm',
         'api/grid-action' => 'apiGridAction',
+        'api/grid-export' => 'apiGridExport',
         'api/grid-search' => 'apiGridSearch',
         'api/import' => 'apiImport',
         'api/add-page' => 'apiAddPage',
@@ -743,6 +747,33 @@ class AdminLight extends Controller
             return $resolved;
         }
         return $this->json(GridFieldData::singleton()->describe($resolved['gridField'], $resolved['gridPath']));
+    }
+
+    /**
+     * CSV export (format=csv) or print view (format=print) of a data table, with
+     * its current filter and sort (GridFieldExportButton, GridFieldPrintButton).
+     * Not JSON: the file or the page itself.
+     */
+    public function apiGridExport(HTTPRequest $request): HTTPResponse
+    {
+        $resolved = $this->resolveGridPath((string) $request->getVar('path'), $request);
+        if ($resolved instanceof HTTPResponse) {
+            return $resolved;
+        }
+        $gridField = $resolved['gridField'];
+        if ($request->getVar('format') === 'print') {
+            $button = $gridField->getConfig()->getComponentByType(GridFieldPrintButton::class);
+            if (!$button) {
+                return $this->json(['error' => 'This table cannot be printed'], 404);
+            }
+            return HTTPResponse::create((string) $button->handlePrint($gridField, $request))
+                ->addHeader('Content-Type', 'text/html; charset=utf-8');
+        }
+        $button = $gridField->getConfig()->getComponentByType(GridFieldExportButton::class);
+        if (!$button) {
+            return $this->json(['error' => 'This table cannot be exported'], 404);
+        }
+        return $button->handleExport($gridField, $request) ?? $this->json(['error' => 'Nothing to export'], 404);
     }
 
     /**

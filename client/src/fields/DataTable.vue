@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, nextTick, ref, watch } from 'vue';
-import { adminLink, boot, get, mapAdminLink, navigate, post, upload, showToast, useFormState, provideFormState, FieldNodes, Modal } from 'admin-light';
+import { adminLink, apiUrl, boot, get, mapAdminLink, navigate, post, upload, showToast, useFormState, provideFormState, FieldNodes, Modal } from 'admin-light';
 import SearchableDropdown from './SearchableDropdown.vue';
 
 /**
@@ -20,6 +20,11 @@ const tables = inject('dataTables', null);
 const data = ref(props.field.data);
 // Extra parameters of every table request (report filters), fixed for this table.
 const gridParams = props.field.data?.params || {};
+
+/** Export/print link with the current filter and sort. */
+function exportUrl(format) {
+  return apiUrl('/grid-export', { ...gridParams, path: data.value.path, state: JSON.stringify(tables?.state || {}), format });
+}
 watch(() => props.field.data, (value) => { data.value = value; });
 
 const loading = ref(false);
@@ -356,6 +361,9 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
         <button type="button" class="al-btn" :disabled="!linkChoice" @click="linkExisting">{{ data.linkExisting.title }}</button>
       </div>
       <button v-if="data.import" type="button" class="al-btn" @click="openImport">{{ data.import.title }}</button>
+      <!-- Export and print with the table's current filter and sort. -->
+      <a v-if="data.export" class="al-btn" :href="exportUrl('csv')" download>{{ data.export }}</a>
+      <a v-if="data.print" class="al-btn" :href="exportUrl('print')" target="_blank" rel="noopener">{{ data.print }}<span class="al-visually-hidden"> (opens in a new window)</span></a>
       <span class="al-spacer"></span>
       <button
         v-if="search"

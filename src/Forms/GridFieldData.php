@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Forms;
 
+use SilverStripe\Forms\GridField\GridFieldPrintButton;
+use SilverStripe\Forms\GridField\GridFieldExportButton;
 use SilverStripe\Core\Injector\Injectable;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Forms\GridField\GridField;
@@ -151,6 +153,13 @@ class GridFieldData
                 ? ['title' => _t('SilverStripe\\Admin\\ModelAdmin.IMPORT_CSV', 'Import CSV')]
                 : null,
             'search' => $this->search($gridField),
+            // CSV export and print view (AdminLight::apiGridExport()).
+            'export' => $gridField->getConfig()->getComponentByType(GridFieldExportButton::class)
+                ? _t('SilverStripe\\Forms\\GridField\\GridField.CSVEXPORT', 'Export to CSV')
+                : null,
+            'print' => $gridField->getConfig()->getComponentByType(GridFieldPrintButton::class)
+                ? _t('SilverStripe\\Forms\\GridField\\GridField.Print', 'Print')
+                : null,
             'readOnly' => $gridField->isReadonly(),
         ];
     }

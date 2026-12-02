@@ -39,6 +39,11 @@ export function draftChanged() {
   state.previewVersion++;
 }
 
+/** URL of an API endpoint (for links: downloads, print views). */
+export function apiUrl(path, params = {}) {
+  return url(path, params).toString();
+}
+
 function url(path, params = {}) {
   const target = new URL(boot.api + path, window.location.origin);
   const all = { ...params, l: state.locale };
