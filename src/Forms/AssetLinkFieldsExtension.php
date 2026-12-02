@@ -73,6 +73,8 @@ class AssetLinkFieldsExtension extends Extension
                 'data' => [
                     'kind' => $kind,
                     'folder' => $field->getFolderName(),
+                    // The picker opens in the field's folder (if it exists yet).
+                    'folderId' => (int) Folder::find((string) $field->getFolderName())?->ID,
                     'files' => $file ? [self::fileInfo($file)] : [],
                 ],
             ];
@@ -211,6 +213,7 @@ class AssetLinkFieldsExtension extends Extension
             'title' => (string) $file->Title,
             'name' => (string) $file->Name,
             'thumb' => $file instanceof Image ? (string) $file->ThumbnailURL(240, 160) : null,
+            'folderId' => (int) $file->ParentID,
         ];
     }
 

@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { adminLink, get, navigate, post, showToast, upload } from '../api.js';
 import Modal from '../components/Modal.vue';
 import FileEditor from '../components/FileEditor.vue';
+import FileSelectPanel from '../components/FileSelectPanel.vue';
 
 /**
  * The Files section (AssetAdmin): a folder's files as a gallery or table,
@@ -16,11 +17,32 @@ import FileEditor from '../components/FileEditor.vue';
  * Class names of the classic gallery (gallery-item, bulk-actions, breadcrumb__item)
  * are kept where the upstream Behat steps look for them.
  */
-const props = defineProps({ path: { type: String, required: true } });
+const props = defineProps({
+  path: { type: String, default: 'assets' },
+  // "admin": the Files section (URL routing); "select": a file picker (e.g. for
+  // an upload field in a modal) that navigates internally and emits "select".
+  mode: { type: String, default: 'admin' },
+  startFolder: { type: Number, default: 0 },
+  // Picker: "image" only lists images (and folders).
+  kind: { type: String, default: 'file' },
+});
+const emit = defineEmits(['select']);
+const isSelect = props.mode === 'select';
+const localPath = ref(props.startFolder ? `assets/show/${props.startFolder}` : 'assets');
+const currentPath = computed(() => (isSelect ? localPath.value : props.path));
 
-const segment = computed(() => props.path.split('/')[0]);
-const folderId = computed(() => Number(props.path.match(/\/show\/(\d+)/)?.[1] || 0));
-const editId = computed(() => Number(props.path.match(/\/edit\/(\d+)/)?.[1] || 0));
+const segment = computed(() => currentPath.value.split('/')[0]);
+const folderId = computed(() => Number(currentPath.value.match(/\/show\/(\d+)/)?.[1] || 0));
+const editId = computed(() => Number(currentPath.value.match(/\/edit\/(\d+)/)?.[1] || 0));
+
+/** Navigation: the shell's (URL) in the section, internal in the picker. */
+function goTo(path, options = {}) {
+  if (isSelect) {
+    localPath.value = path;
+  } else {
+    navigate(path, options);
+  }
+}
 
 const folder = ref(null);
 const loading = ref(false);
@@ -78,9 +100,12 @@ const appliedTags = computed(() => {
   return tags;
 });
 
-const items = computed(() => folder.value?.children?.nodes || []);
+const items = computed(() => (folder.value?.children?.nodes || [])
+  .filter((item) => props.kind !== 'image' || item.type === 'folder' || item.category === 'image'));
 const folders = computed(() => items.value.filter((item) => item.type === 'folder'));
-const files = computed(() => items.value.filter((item) => item.type !== 'folder'));
+const files = computed(() => items.value.filter((item) => item.type !== 'folder'
+  // The image picker lists only images.
+  && (props.kind !== 'image' || item.category === 'image')));
 const total = computed(() => folder.value?.children?.pageInfo?.totalCount || 0);
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / (folder.value?.pageSize || 50))));
 const crumbs = computed(() => {
@@ -153,18 +178,18 @@ watch(folderId, (value, old) => {
 }, { immediate: true });
 
 function go(path, event) {
-  if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) {
+  if (!isSelect && event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) {
     return;
   }
   event?.preventDefault();
-  navigate(path);
+  goTo(path);
 }
 
 function open(item) {
   if (item.type === 'folder') {
-    navigate(folderPath(item.id));
+    goTo(folderPath(item.id));
   } else {
-    navigate(filePath(item.id, item.parentId ?? folderId.value));
+    goTo(filePath(item.id, item.parentId ?? folderId.value));
   }
 }
 
@@ -235,7 +260,7 @@ function closeSearch() {
   applied.value = null;
   // Like the classic admin, closing the search returns to the top level.
   if (folderId.value) {
-    navigate(folderPath(0));
+    goTo(folderPath(0));
   } else if (hadSearch) {
     load();
   }
@@ -318,7 +343,7 @@ async function createFolder() {
     // the gallery's tab stop, without moving focus there.
     if (data.record?.id) {
       activeKey.value = `i${data.record.id}`;
-      navigate(filePath(data.record.id));
+      goTo(filePath(data.record.id));
     }
   } catch (e) {
     createErrors.value = [e.message];
@@ -343,7 +368,7 @@ async function bulk(action, ids, extra = {}) {
     const data = await post('/assets/bulk', { _action: action, ids, ...extra });
     clearSelection();
     if (action === 'delete' && ids.includes(editId.value)) {
-      navigate(folderPath(folderId.value), { force: true });
+      goTo(folderPath(folderId.value), { force: true });
     }
     await load();
     editor.value?.reload();
@@ -398,7 +423,7 @@ async function doMove() {
   moving.value = false;
   const data = await bulk('move', [...selected.value], { folderID: target });
   if (data) {
-    showToast(data.toast, 'success', [{ label: 'Go to folder', run: () => navigate(folderPath(target)) }]);
+    showToast(data.toast, 'success', [{ label: 'Go to folder', run: () => goTo(folderPath(target)) }]);
   }
 }
 
@@ -407,11 +432,11 @@ function onEditorSaved() {
   load();
 }
 function onEditorDeleted() {
-  navigate(folderPath(folderId.value), { force: true });
+  goTo(folderPath(folderId.value), { force: true });
   load();
 }
 function closeEditor() {
-  navigate(folderPath(folderId.value));
+  goTo(folderPath(folderId.value));
 }
 function onEditorDelete(record) {
   askDelete([record.id]);
@@ -580,6 +605,9 @@ function onGalleryKeydown(event) {
   }
 }
 function toggleKey(key) {
+  if (isSelect) {
+    return;
+  }
   const item = itemFor(key);
   if (item) {
     toggle(item);
@@ -593,7 +621,7 @@ function onGalleryFocusin(event) {
   }
 }
 
-const dirty = computed(() => !!editor.value?.dirty);
+const dirty = computed(() => !isSelect && !!editor.value?.dirty);
 defineExpose({ dirty });
 
 function sizeLabel(bytes) {
@@ -621,7 +649,7 @@ function statusOf(item) {
 </script>
 
 <template>
-  <section class="al-files" :class="{ 'has-editor': !!editId }" :aria-busy="loading">
+  <section class="al-files" :class="{ 'has-editor': !!editId, 'al-files--select': isSelect }" :aria-busy="loading">
     <div class="al-files__main">
       <header class="al-editor__header al-files__header">
         <!-- "breadcrumb__item(-title)": classes of the classic breadcrumbs (Behat). -->
@@ -632,8 +660,9 @@ function statusOf(item) {
             </li>
           </ol>
         </nav>
-        <div class="al-editor__title">
-          <button v-if="folderId" type="button" class="al-btn al-btn--small gallery__back" aria-label="Navigate up a level" title="Navigate up a level" @click="navigate(folderPath(folder?.parentId || 0))">←</button>
+        <!-- "breadcrumb__item--last": the current folder (classic class, Behat). -->
+        <div class="al-editor__title breadcrumb__item--last">
+          <button v-if="folderId" type="button" class="al-btn al-btn--small gallery__back" aria-label="Back to the parent folder" title="Navigate up a level" @click="goTo(folderPath(folder?.parentId || 0))">←</button>
           <!-- The current folder ends the breadcrumbs ("breadcrumb__item-title", classic class). -->
           <h1 class="breadcrumb__item-title">{{ crumbs.length ? crumbs[crumbs.length - 1].title : 'Files' }}<span v-if="folder?.hasRestrictedAccess" class="al-files__restricted font-icon-user-lock" title="Restricted access"><span class="al-visually-hidden"> (restricted access)</span></span></h1>
         </div>
@@ -707,7 +736,7 @@ function statusOf(item) {
       <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
       <!-- Selection toolbar ("bulk-actions…": classic class names, Behat). -->
-      <div v-if="selected.length" class="al-files__bulk bulk-actions" role="toolbar" aria-label="Selected items">
+      <div v-if="selected.length && !isSelect" class="al-files__bulk bulk-actions" role="toolbar" aria-label="Selected items">
         <button type="button" class="al-btn al-btn--small bulk-actions-counter" title="Clear selection" @click="clearSelection">
           {{ selected.length }} selected <span aria-hidden="true">×</span>
         </button>
@@ -764,7 +793,7 @@ function statusOf(item) {
               @click="open(item)"
             >
               <!-- Not a form control: the option carries the selection (Space). -->
-              <label :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
+              <label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
               <span class="gallery-item__thumb gallery-item__thumb--folder" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg></span>
               <div :id="`item-title-${item.id}`" class="gallery-item__title">{{ item.title }}<span v-if="item.hasRestrictedAccess" class="al-visually-hidden"> (restricted access)</span></div>
               <span v-if="item.hasRestrictedAccess" class="gallery-item__restricted font-icon-user-lock" title="Restricted access" aria-hidden="true"></span>
@@ -802,7 +831,7 @@ function statusOf(item) {
               :tabindex="itemTabindex(keyOf(item))"
               @click="open(item)"
             >
-              <label :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
+              <label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
               <span class="gallery-item__preview">
                 <img v-if="item.thumbnail" class="gallery-item__thumb" :src="item.thumbnail" alt="" loading="lazy">
                 <span v-else class="gallery-item__thumb gallery-item__thumb--file" aria-hidden="true">{{ (item.extension || '').toUpperCase() }}</span>
@@ -901,8 +930,14 @@ function statusOf(item) {
       </div>
     </div>
 
+    <FileSelectPanel
+      v-if="editId && isSelect"
+      :id="editId"
+      @insert="emit('select', $event)"
+      @close="closeEditor"
+    />
     <FileEditor
-      v-if="editId"
+      v-else-if="editId"
       ref="editor"
       :id="editId"
       @close="closeEditor"

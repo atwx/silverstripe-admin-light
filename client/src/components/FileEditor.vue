@@ -10,7 +10,11 @@ import UnsavedNotice from './UnsavedNotice.vue';
  * FormFactory) beside the gallery: preview, details, save/publish and the
  * "Other actions" menu (unpublish, download, delete).
  */
-const props = defineProps({ id: { type: Number, required: true } });
+const props = defineProps({
+  id: { type: Number, required: true },
+  // Inside the picker's panel ("Details"): no own frame.
+  embedded: { type: Boolean, default: false },
+});
 const emit = defineEmits(['close', 'saved', 'deleted', 'delete']);
 
 const payload = ref(null);
@@ -174,6 +178,9 @@ function close() {
 }
 
 function onKey(event) {
+  if (props.embedded) {
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key === 's' && save.value) {
     event.preventDefault();
     run('save');
@@ -189,7 +196,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <aside class="al-file-editor editor" :aria-busy="loading" aria-labelledby="al-file-editor-title">
+  <aside class="al-file-editor editor" :class="{ 'al-file-editor--embedded': embedded }" :aria-busy="loading" aria-labelledby="al-file-editor-title">
     <!-- "editor-header": classic class (Behat looks for the restricted access icon in it). -->
     <header class="al-file-editor__head editor-header">
       <h2 id="al-file-editor-title" ref="heading" class="al-file-editor__title" tabindex="-1">{{ record?.title || 'Loading…' }}</h2>
@@ -203,7 +210,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <p v-if="error" :id="`${formId}_error`" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
     <template v-if="payload">
-      <div v-if="record.type !== 'folder'" class="al-file-editor__preview">
+      <div v-if="!embedded && record.type !== 'folder'" class="al-file-editor__preview">
         <!-- "dz-input-PreviewImage": the classic replace dropzone's input (Behat attaches files to it). -->
         <input v-if="canReplace" ref="replaceInput" type="file" class="al-visually-hidden dz-hidden-input dz-input-PreviewImage" tabindex="-1" aria-hidden="true" @change="onReplace">
         <!-- "preview-image-field__message…": classes of the classic replace message (Behat). -->
@@ -228,29 +235,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <fieldset class="al-form__fields editor__details">
           <FieldNodes :key="loadKey" :nodes="form.fields.value" />
         </fieldset>
+        <!-- Inside the form: the actions belong to it ("Save" in #Form_fileEditForm). -->
+        <footer class="al-actions btn-toolbar al-file-editor__actions">
+          <button v-if="save" :id="`${formId}_action_save`" name="action_save" type="button" class="al-btn" :disabled="!!busy" @click="run('save')">
+            <span class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span>{{ dirty ? 'Save' : 'Saved' }}
+          </button>
+          <button v-if="publish" :id="`${formId}_action_publish`" name="action_publish" type="button" class="al-btn" :class="{ 'al-btn--primary': !isPublished || dirty }" :disabled="!!busy" @click="run('publish')">
+            <!-- Classic icons: rocket while there is something to publish, tick when published. -->
+            <span class="al-btn__icon" :class="!isPublished || dirty ? 'font-icon-rocket' : 'font-icon-tick'" aria-hidden="true"></span>{{ !isPublished || dirty ? 'Publish' : 'Published' }}
+          </button>
+          <div v-if="menu.length || record.url" class="al-actions__group">
+            <button type="button" class="al-btn" title="Other actions" aria-haspopup="true" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">Other actions</button>
+            <ul v-show="menuOpen" class="al-actions__menu">
+              <li v-if="record.url && record.type !== 'folder'">
+                <a class="al-actions__menuitem" :href="record.url" download @click="menuOpen = false">Download file</a>
+              </li>
+              <li v-for="action in menu" :key="action.name">
+                <button :id="`${formId}_action_${action.name}`" type="button" class="al-actions__menuitem" :disabled="!!busy || action.disabled" @click="run(action.name)">{{ action.title }}</button>
+              </li>
+            </ul>
+          </div>
+          <UnsavedNotice :dirty="dirty" />
+        </footer>
       </form>
 
-      <footer class="al-actions btn-toolbar al-file-editor__actions">
-        <button v-if="save" :id="`${formId}_action_save`" name="action_save" type="button" class="al-btn" :disabled="!!busy" @click="run('save')">
-          <span class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span>{{ dirty ? 'Save' : 'Saved' }}
-        </button>
-        <button v-if="publish" :id="`${formId}_action_publish`" name="action_publish" type="button" class="al-btn" :class="{ 'al-btn--primary': !isPublished || dirty }" :disabled="!!busy" @click="run('publish')">
-          <!-- Classic icons: rocket while there is something to publish, tick when published. -->
-          <span class="al-btn__icon" :class="!isPublished || dirty ? 'font-icon-rocket' : 'font-icon-tick'" aria-hidden="true"></span>{{ !isPublished || dirty ? 'Publish' : 'Published' }}
-        </button>
-        <div v-if="menu.length || record.url" class="al-actions__group">
-          <button type="button" class="al-btn" title="Other actions" aria-haspopup="true" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">Other actions</button>
-          <ul v-show="menuOpen" class="al-actions__menu">
-            <li v-if="record.url && record.type !== 'folder'">
-              <a class="al-actions__menuitem" :href="record.url" download @click="menuOpen = false">Download file</a>
-            </li>
-            <li v-for="action in menu" :key="action.name">
-              <button :id="`${formId}_action_${action.name}`" type="button" class="al-actions__menuitem" :disabled="!!busy || action.disabled" @click="run(action.name)">{{ action.title }}</button>
-            </li>
-          </ul>
-        </div>
-        <UnsavedNotice :dirty="dirty" />
-      </footer>
+
     </template>
     <p v-else-if="loading" class="al-empty">Loading…</p>
   </aside>

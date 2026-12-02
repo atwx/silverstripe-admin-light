@@ -547,3 +547,14 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-file-editor__replace span { flex: 1; }
 .preview-image-field__message--success { background: #e7f6ee; color: var(--al-ok); }
 .preview-image-field__message--error { background: #fdecea; color: var(--al-danger); }
+.al-file-editor__form .al-file-editor__actions { margin: 0 -16px; }
+.al-file-editor--embedded { position: static; max-height: none; max-width: none; border: 0; flex-basis: auto; }
+.al-file-editor--embedded .al-file-editor__head { display: none; }
+.al-file-editor--embedded .al-file-editor__form { padding: 0; }
+.al-file-select__form { padding: 0 16px 12px; }
+.al-file-select__meta { margin: 8px 0; }
+.al-file-select__actions { display: flex; gap: 8px; }
+.al-file-select__details { border-top: 1px solid var(--al-border); margin: 0 16px; }
+.al-files--select { min-height: 60vh; }
+.al-files--select .al-files__main { padding: 0 4px 12px 0; }
+.al-files--select .al-file-editor { max-height: 70vh; position: sticky; top: 0; }
