@@ -67,6 +67,10 @@ async function move(source, target, mode) {
 }
 
 function renderBadges(node, nodeElem) {
+  // Page type of the row, as on the classic tree's nodes (data-recordtype).
+  if (node.data.className) {
+    nodeElem.dataset.recordtype = node.data.className;
+  }
   nodeElem.querySelector('.al-tree__badges')?.remove();
   const badges = (node.data.badges || []).filter((badge) => badge.text);
   if (!badges.length) {
@@ -268,6 +272,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="al-tree">
     <p v-if="failed" class="al-alert al-alert--error">{{ failed }}</p>
-    <div ref="element" class="al-tree__body"></div>
+    <!-- "cms-tree": class of the classic page tree (Behat). -->
+    <div ref="element" class="al-tree__body cms-tree"></div>
   </div>
 </template>
