@@ -326,6 +326,7 @@ textarea.al-input { resize: vertical; }
 .al-actions__menuitem { display: block; width: 100%; padding: 6px 14px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--al-text); }
 .al-actions__menuitem:hover, .al-actions__menuitem:focus-visible { background: var(--al-surface-2); }
 .al-flags { margin-left: 6px; }
+.al-flags .badge:empty { display: none; }
 .al-flags .badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; font-size: 12px; background: var(--al-surface-2); border: 1px solid var(--al-border); color: var(--al-text); }
 .al-tab__error { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: var(--al-danger); color: #fff; font-size: 11px; font-weight: 700; }
 .unsaved-changes-indicator--warning { color: var(--al-danger); font-weight: 600; }

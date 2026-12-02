@@ -21,6 +21,7 @@ use SilverStripe\Admin\Forms\UnsavedChangesIndicator;
 use Atwx\AdminLight\Forms\GridFieldData;
 use SilverStripe\Control\HTTPResponse_Exception;
 use SilverStripe\Forms\GridField\GridField;
+use SilverStripe\Forms\GridField\GridFieldAddNewButton;
 use SilverStripe\Forms\GridField\GridFieldDetailForm;
 use SilverStripe\Forms\GridField\GridFieldDetailForm_ItemRequest;
 use Throwable;
@@ -1167,6 +1168,11 @@ class AdminLight extends Controller
             if (!$itemForm instanceof Form) {
                 return $this->json(['error' => 'No access to this record'], 403);
             }
+            // Archived records can only be viewed (and restored): readonly fields
+            // instead of inputs without a save action.
+            if ($record->hasMethod('isArchived') && $record->isInDB() && $record->isArchived()) {
+                $itemForm->setFields($itemForm->Fields()->makeReadonly());
+            }
             $gridPath = $formPath . '/' . $formName . '/field/' . $fieldName;
             $formPath = $gridPath . '/item/' . $id;
             $form = $itemForm;
@@ -1299,7 +1305,12 @@ class AdminLight extends Controller
                 $nav['prev'] = $prev ? $resolved['gridPath'] . '/item/' . $prev : null;
                 $nav['next'] = $next ? $resolved['gridPath'] . '/item/' . $next : null;
             }
-            if ($record->isInDB() && $detail->getShowAdd() && $record->canCreate()) {
+            // Only where the list can add records (not e.g. the archive).
+            $canAdd = false;
+            foreach ($itemRequest->getGridField()->getConfig()->getComponents() as $component) {
+                $canAdd = $canAdd || $component instanceof GridFieldAddNewButton || str_contains(get_class($component), 'AddNew');
+            }
+            if ($record->isInDB() && $detail->getShowAdd() && $record->canCreate() && $canAdd) {
                 $nav['add'] = $resolved['gridPath'] . '/item/new';
             }
             // The list page of this record, so "back to the list" shows it after

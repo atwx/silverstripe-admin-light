@@ -96,6 +96,10 @@ class SchemaBuilder
      */
     private function node(FormField $field): ?array
     {
+        // The classic preview switcher (archived records); the light admin has its own preview.
+        if ($field->getName() === 'SilverStripeNavigator') {
+            return null;
+        }
         if ($field instanceof TabSet) {
             $tabs = [];
             foreach ($field->getChildren() as $tab) {
