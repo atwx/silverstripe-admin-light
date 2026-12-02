@@ -56,6 +56,10 @@ let uploadSeq = 0;
 const selected = ref([]);
 const dragOver = ref(false);
 const editor = ref(null);
+// Roving tab stop of the gallery (see the keyboard model below).
+const galleryEl = ref(null);
+const activeKey = ref(null);
+const activeCol = ref(null);
 
 function readPref(key) {
   try {
@@ -451,9 +455,6 @@ function onEditorDelete(record) {
 // move by the visual layout, Home/End within the row, Ctrl+Home/End to the
 // first/last item, Enter opens, Space selects. In the table, Left/Right also
 // move through the cells of a row (Title, Status, Size, Modified).
-const galleryEl = ref(null);
-const activeKey = ref(null);
-const activeCol = ref(null);
 const TABLE_COLS = ['title', 'status', 'size', 'modified'];
 const keyOf = (item) => `i${item.id}`;
 const uploadKey = (entry) => `u${entry.key}`;
