@@ -1104,7 +1104,11 @@ class AdminLight extends Controller
         }
         // Canonical paths name the model tab, like the classic admin's links.
         if ($tab === null && $controller instanceof ModelAdmin) {
-            $tab = basename($this->lightPath($controller->Link()));
+            // ArchiveAdmin picks its model (SiteTree) after ModelAdmin set the
+            // model tab its Link() uses.
+            $tab = is_a($controller, self::ARCHIVE_ADMIN)
+                ? str_replace('\\', '-', $controller->getModelClass())
+                : basename($this->lightPath($controller->Link()));
         }
         $form = $controller->getEditForm();
         if (!$form instanceof Form) {
