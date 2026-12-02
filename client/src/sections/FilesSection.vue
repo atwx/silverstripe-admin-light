@@ -25,6 +25,8 @@ const props = defineProps({
   startFolder: { type: Number, default: 0 },
   // Picker: "image" only lists images (and folders).
   kind: { type: String, default: 'file' },
+  // Picker: several files can be checked and inserted at once.
+  multiple: { type: Boolean, default: false },
 });
 const emit = defineEmits(['select']);
 const isSelect = props.mode === 'select';
@@ -431,6 +433,13 @@ async function doMove() {
   }
 }
 
+// Picker: insert the checked files (and the one shown in the panel).
+const pickerSelection = computed(() => items.value.filter((item) => selected.value.includes(item.id) && item.type !== 'folder'));
+function insertSelection(record = null) {
+  const list = [...(record ? [record] : []), ...pickerSelection.value.filter((item) => item.id !== record?.id)];
+  emit('select', props.multiple ? list : list[0]);
+}
+
 // Editor events
 function onEditorSaved() {
   load();
@@ -674,10 +683,10 @@ function onGalleryKeydown(event) {
   }
 }
 function toggleKey(key) {
-  if (isSelect) {
+  const item = itemFor(key);
+  if (isSelect && (!props.multiple || item?.type === 'folder')) {
     return;
   }
-  const item = itemFor(key);
   if (item) {
     toggle(item);
   }
@@ -808,6 +817,10 @@ function statusOf(item) {
       <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
       <!-- Selection toolbar ("bulk-actions…": classic class names, Behat). -->
+      <div v-if="selected.length && isSelect" class="al-files__bulk" role="toolbar" aria-label="Selected files">
+        <button type="button" class="al-btn al-btn--small" title="Clear selection" @click="clearSelection">{{ selected.length }} selected <span aria-hidden="true">×</span></button>
+        <button type="button" class="al-btn al-btn--small al-btn--primary" @click="insertSelection()">Insert</button>
+      </div>
       <div v-if="selected.length && !isSelect" class="al-files__bulk bulk-actions" role="toolbar" aria-label="Selected items">
         <button type="button" class="al-btn al-btn--small bulk-actions-counter" title="Clear selection" @click="clearSelection">
           {{ selected.length }} selected <span aria-hidden="true">×</span>
@@ -897,7 +910,7 @@ function statusOf(item) {
               :key="item.id"
               :data-key="keyOf(item)"
               class="gallery-item"
-              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists, 'gallery-item__draggable': item.canEdit && !isSelect, 'is-dragging': drag.active && drag.ids.includes(item.id) }"
+              :class="{ 'is-selected': selected.includes(item.id), 'is-current': item.id === editId, 'gallery-item--error': !item.exists, 'gallery-item__draggable': item.canEdit && !isSelect, 'is-dragging': drag.active && drag.ids.includes(item.id), 'gallery-item--selectable': isSelect }"
               role="option"
               :aria-selected="selected.includes(item.id)"
               :aria-current="item.id === editId ? 'true' : null"
@@ -906,7 +919,7 @@ function statusOf(item) {
               @pointerdown="onItemPointerdown($event, item)"
               @click="onItemClick(item)"
             >
-              <label v-if="!isSelect" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
+              <label v-if="!isSelect || multiple" :for="`item-${item.id}`" class="gallery-item__checkbox-label" title="Select" @click.stop.prevent="toggle(item)"></label>
               <span class="gallery-item__preview">
                 <img v-if="item.thumbnail" class="gallery-item__thumb" :src="item.thumbnail" alt="" loading="lazy">
                 <span v-else class="gallery-item__thumb gallery-item__thumb--file" aria-hidden="true">{{ (item.extension || '').toUpperCase() }}</span>
@@ -1010,7 +1023,7 @@ function statusOf(item) {
     <FileSelectPanel
       v-if="editId && isSelect"
       :id="editId"
-      @insert="emit('select', $event)"
+      @insert="insertSelection($event)"
       @close="closeEditor"
     />
     <FileEditor

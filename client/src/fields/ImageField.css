@@ -12,3 +12,6 @@
 .al-img__tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .al-img__tile:hover { background: var(--al-surface-2); }
 .al-img__tile.is-selected { border-color: var(--al-accent); }
+.uploadfield { display: grid; gap: 8px; }
+.al-img--multiple .al-img__current { padding: 6px; border: 1px solid var(--al-border); border-radius: var(--al-radius); }
+.al-img__none { margin: 0; }

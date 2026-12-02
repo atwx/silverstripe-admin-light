@@ -57,8 +57,9 @@ class AssetLinkFieldsExtension extends Extension
         if ($custom !== null) {
             return;
         }
-        if (class_exists(UploadField::class) && $field instanceof UploadField && !$field->getIsMultiUpload()) {
-            $file = $field->getItems()->first();
+        if (class_exists(UploadField::class) && $field instanceof UploadField) {
+            $multiple = $field->getIsMultiUpload();
+            $files = $multiple ? $field->getItems()->toArray() : array_filter([$field->getItems()->first()]);
             // Images get thumbnails and an image picker, other relations any file.
             $relationClass = $field->getRecord()?->getRelationClass($field->getName());
             $kind = !$relationClass || is_a($relationClass, Image::class, true) ? 'image' : 'file';
@@ -69,13 +70,14 @@ class AssetLinkFieldsExtension extends Extension
                 'schemaType' => 'Custom',
                 'hasData' => true,
                 'readOnly' => $field->isReadonly(),
-                'value' => ['Files' => $file ? [(int) $file->ID] : []],
+                'value' => ['Files' => array_values(array_map(fn (File $file): int => (int) $file->ID, $files))],
                 'data' => [
                     'kind' => $kind,
+                    'multiple' => $multiple,
                     'folder' => $field->getFolderName(),
                     // The picker opens in the field's folder (if it exists yet).
                     'folderId' => (int) Folder::find((string) $field->getFolderName())?->ID,
-                    'files' => $file ? [self::fileInfo($file)] : [],
+                    'files' => array_values(array_map(fn (File $file): array => self::fileInfo($file), $files)),
                 ],
             ];
         } elseif (class_exists(LinkField::class) && $field instanceof LinkField) {
