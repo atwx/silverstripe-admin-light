@@ -74,7 +74,7 @@ const appliedTags = computed(() => {
   if (appCategory) tags.push(['appCategory', `File type: ${CATEGORIES.find(([key]) => key === appCategory)?.[1] || appCategory}`]);
   if (lastEditedFrom) tags.push(['lastEditedFrom', `From: ${lastEditedFrom}`]);
   if (lastEditedTo) tags.push(['lastEditedTo', `To: ${lastEditedTo}`]);
-  if (currentFolderOnly) tags.push(['currentFolderOnly', 'Limit to current folder']);
+  if (currentFolderOnly) tags.push(['currentFolderOnly', 'Current folder only']);
   return tags;
 });
 
@@ -145,6 +145,8 @@ watch(folderId, (value, old) => {
     page.value = 1;
     selected.value = [];
     uploads.value = [];
+    // Opening a folder (also from search results) shows its content.
+    applied.value = null;
   }
   load();
 }, { immediate: true });
@@ -214,8 +216,12 @@ function closeSearch() {
   Object.assign(search, { name: '', appCategory: '', lastEditedFrom: '', lastEditedTo: '', currentFolderOnly: false });
   searchOpen.value = false;
   advancedOpen.value = false;
-  if (applied.value) {
-    applied.value = null;
+  const hadSearch = !!applied.value;
+  applied.value = null;
+  // Like the classic admin, closing the search returns to the top level.
+  if (folderId.value) {
+    navigate(folderPath(0));
+  } else if (hadSearch) {
     load();
   }
 }
@@ -468,7 +474,7 @@ function statusOf(item) {
             <input id="AssetSearchForm_searchbox_name" v-model="search.name" name="SearchBox__name" class="al-input" type="search" @keydown.enter.prevent="runSearch" placeholder="Search files and folders">
             <button type="button" class="al-btn" :aria-expanded="advancedOpen" aria-controls="al-files-advanced" @click="advancedOpen = !advancedOpen">Advanced</button>
             <button type="submit" class="al-btn al-btn--primary">Search</button>
-            <button type="button" class="al-btn al-btn--quiet" @click="closeSearch">Close</button>
+            <button type="button" class="al-btn al-btn--quiet" title="Close search" @click="closeSearch">Close</button>
           </div>
           <div v-show="advancedOpen" id="al-files-advanced" class="al-files__advanced search-form">
             <label class="al-field">
@@ -488,7 +494,7 @@ function statusOf(item) {
             </label>
             <label class="al-check">
               <input v-model="search.currentFolderOnly" type="checkbox" name="currentFolderOnly">
-              Limit to current folder
+              Limit to current folder and its sub-folders?
             </label>
           </div>
         </form>
@@ -613,10 +619,17 @@ function statusOf(item) {
           </tbody>
         </table>
 
+        <!-- "paginator-prev/-page/-next": classes of the classic pager (Behat). -->
         <nav v-if="pageCount > 1" class="al-files__pager" aria-label="Pages">
-          <button type="button" class="al-btn al-btn--small" :disabled="page <= 1" aria-label="Previous page" @click="setPage(page - 1)">‹</button>
-          <span>Page {{ page }} of {{ pageCount }}</span>
-          <button type="button" class="al-btn al-btn--small" :disabled="page >= pageCount" aria-label="Next page" @click="setPage(page + 1)">›</button>
+          <span class="paginator-prev"><button v-if="page > 1" type="button" class="al-btn al-btn--small" @click="setPage(page - 1)">Previous</button></span>
+          <label class="paginator-page">
+            <span>Page</span>
+            <select class="al-input" :value="page" @change="setPage(Number($event.target.value))">
+              <option v-for="n in pageCount" :key="n" :value="n">{{ n }}</option>
+            </select>
+            <span>of {{ pageCount }}</span>
+          </label>
+          <span class="paginator-next"><button v-if="page < pageCount" type="button" class="al-btn al-btn--small" @click="setPage(page + 1)">Next</button></span>
         </nav>
       </div>
     </div>
