@@ -229,6 +229,11 @@ onMounted(() => {
       // A class, not HTML: Wunderbaum keeps the element (expander or icon) and only
       // swaps its class, so it still finds it afterwards (style.css draws the spinner).
       loading: 'al-tree-loading',
+      // Checkboxes of the batch mode: classes, drawn in style.css (Wunderbaum's own
+      // defaults are Bootstrap icon classes, which this admin does not load).
+      checkChecked: 'al-tree-check is-checked',
+      checkUnchecked: 'al-tree-check',
+      checkUnknown: 'al-tree-check is-mixed',
       error: `<i class="wb-icon">${icon('triangle-alert')}</i>`,
       noData: `<i class="wb-icon">${icon('ban')}</i>`,
       doc: treeIcon('font-icon-page'),
