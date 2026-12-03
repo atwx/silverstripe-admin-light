@@ -752,3 +752,12 @@ html[data-skin="modern"] {
 .al-preview { padding-bottom: 0; }
 .al-preview__toolbar { flex: none; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -12px; padding: 10px 12px; background: var(--al-actions-bg); border-top: 1px solid var(--al-border); }
 .al-preview__toolbar .al-preview-switch { margin-left: auto; }
+
+/* Text field with a checkbox in one row (Elemental's title + "Displayed"). */
+.al-textcheck__fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.al-textcheck__fields > .al-field { display: block; padding: 0; border: 0; }
+.al-textcheck__fields > .al-field:first-child { flex: 1 1 240px; }
+.al-textcheck__fields > .al-field:first-child > .al-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.al-textcheck__fields > .al-field--checkbox > * { grid-column: auto; }
+.al-segments--icons button { display: inline-flex; align-items: center; padding: 5px 9px; font-size: 16px; }
+.al-btn.is-active { background: var(--al-accent-soft); border-color: var(--al-accent); }

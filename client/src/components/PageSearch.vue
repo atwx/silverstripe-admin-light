@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { get, pageLink } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
+import { icon } from '../icons.js';
 
 /**
  * Page search in the sidebar: a filter panel with all fields of CMSMain's
@@ -90,13 +91,13 @@ defineExpose({ toggle, open });
   <div class="al-page-search">
     <button
       type="button"
-      class="al-btn al-btn--small"
+      class="al-btn al-btn--small al-btn--icon-only"
       :class="{ 'is-active': open }"
       :title="open ? 'Hide search and filter' : 'Open search and filter'"
       :aria-expanded="open"
       aria-controls="al-page-search-panel"
       @click="toggle"
-    >Filter</button>
+    ><span class="al-icon-wrap" aria-hidden="true" v-html="icon('filter')"></span><span class="al-visually-hidden">Filter</span></button>
     <Teleport defer to="#al-page-search-slot">
       <div v-show="open" id="al-page-search-panel" class="al-page-search__panel" role="search" aria-label="Search pages" @keydown.enter="onEnter">
         <div class="al-field al-field--stacked">

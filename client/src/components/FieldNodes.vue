@@ -34,6 +34,11 @@ function hasErrors(nodes) {
   });
 }
 
+/** Elemental's TextCheckboxGroupField (title + "Displayed"). */
+function isTextCheck(node) {
+  return /TextCheckboxGroupField$/.test(node.class || '');
+}
+
 // Open state of collapsible sections, shared by the whole form.
 const openToggles = inject('openToggles', reactive({}));
 
@@ -152,6 +157,13 @@ async function onTabKeydown(event, set) {
       >
         <FieldNodes :nodes="tab.children" :depth="depth + 1" />
       </div>
+    </div>
+    <!-- Text field with a checkbox (Elemental's title with "Displayed"): one row like a
+         field, the input and the checkbox side by side. The group shares its holder ID with
+         the text field, which keeps it. -->
+    <div v-else-if="node.kind === 'group' && isTextCheck(node)" class="al-field al-textcheck">
+      <span class="al-label" aria-hidden="true">{{ node.title }}</span>
+      <div class="al-control al-textcheck__fields"><FieldNodes :nodes="node.children" :depth="depth + 1" /></div>
     </div>
     <!-- Holder ID and title <label> as in the classic field group (Behat finds it by them). -->
     <fieldset v-else-if="node.kind === 'group'" :id="node.holderId || null" class="al-group" :class="{ 'al-group--horizontal': node.horizontal }">

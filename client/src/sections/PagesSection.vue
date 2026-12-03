@@ -8,6 +8,7 @@ import AddPageForm from '../components/AddPageForm.vue';
 import PageSearch from '../components/PageSearch.vue';
 import TreeMenu from '../components/TreeMenu.vue';
 import PageList from '../components/PageList.vue';
+import { icon } from '../icons.js';
 
 // While search results are shown, they replace the tree.
 const searching = ref(false);
@@ -250,11 +251,11 @@ onBeforeUnmount(() => {
     <aside class="al-sidebar" aria-label="Page tree">
       <!-- Classes of the classic toolbar and button (Behat). -->
       <div class="al-tree-toolbar cms-content-toolbar">
-        <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd">Add new</button>
+        <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd"><span class="al-btn__icon" aria-hidden="true" v-html="icon('plus')"></span>Add new</button>
         <!-- "page-view-link" with data-view: the classic view switch (Behat steps click it). -->
-        <div class="al-segments al-segments--small al-view-switch" role="group" aria-label="View">
-          <button type="button" class="page-view-link" data-view="treeview" :aria-pressed="view === 'tree'" :class="{ 'is-active': view === 'tree' }" @click="setView('tree')">Tree</button>
-          <button type="button" class="page-view-link" data-view="listview" :aria-pressed="view === 'list'" :class="{ 'is-active': view === 'list' }" @click="setView('list')">List</button>
+        <div class="al-segments al-segments--small al-segments--icons al-view-switch" role="group" aria-label="View">
+          <button type="button" class="page-view-link" data-view="treeview" :aria-pressed="view === 'tree'" :class="{ 'is-active': view === 'tree' }" title="Tree" @click="setView('tree')"><span class="al-icon-wrap" aria-hidden="true" v-html="icon('list-tree')"></span><span class="al-visually-hidden">Tree</span></button>
+          <button type="button" class="page-view-link" data-view="listview" :aria-pressed="view === 'list'" :class="{ 'is-active': view === 'list' }" title="List" @click="setView('list')"><span class="al-icon-wrap" aria-hidden="true" v-html="icon('list')"></span><span class="al-visually-hidden">List</span></button>
         </div>
         <span class="al-spacer"></span>
         <PageSearch :current-id="state.currentId" @open="open" @active="(value) => (searching = value)" />
