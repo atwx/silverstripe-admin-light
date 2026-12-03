@@ -38,11 +38,11 @@
   --al-primary-text: #fff;
   /* Active tab */
   --al-tab-active: #43536d;
-  /* Top bar */
-  --al-topbar-bg: #005a93;
-  --al-topbar-text: #fff;
-  --al-topbar-muted: #d5e5f0;
-  --al-topbar-border: #004a79;
+  /* Head of the menu column (site name, user, locale) */
+  --al-head-bg: #005a93;
+  --al-head-text: #fff;
+  --al-head-muted: #d5e5f0;
+  --al-head-border: #004a79;
   /* Main menu */
   --al-nav-width: 200px;
   --al-nav-bg: #e9f0f4;
@@ -103,38 +103,28 @@ a { color: var(--al-link); }
 .al-app {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  /* minmax(0, …): rows never grow past the window, the panes scroll instead. */
-  grid-template-rows: 48px minmax(0, 1fr);
+  /* minmax(0, …): the row never grows past the window, the panes scroll instead. */
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
   /* Containing block for absolutely positioned helpers (visually hidden labels). */
   position: relative;
 }
 
-/* Top bar */
-.al-topbar {
-  grid-column: 1 / -1;
-  color: var(--al-topbar-text);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 16px;
-  background: var(--al-topbar-bg);
-  border-bottom: 1px solid var(--al-topbar-border);
-}
-.al-brand { font-size: 15px; font-weight: 700; color: var(--al-topbar-text); text-decoration: none; }
+/* Head of the menu column: site name, user, locale (the classic admin's place). */
+.al-nav__head { flex: none; display: grid; gap: 8px; padding: 14px 16px 12px; background: var(--al-head-bg); color: var(--al-head-text); border-bottom: 1px solid var(--al-head-border); }
+.al-brand { font-size: 15px; font-weight: 700; color: var(--al-head-text); text-decoration: none; overflow-wrap: anywhere; }
 .al-brand:hover, .al-brand:focus-visible { text-decoration: underline; }
-.al-brand__sub { color: var(--al-topbar-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-.al-spacer { flex: 1; }
-.al-member { color: var(--al-topbar-muted); }
-.al-topbar .al-link { color: var(--al-topbar-text); }
-.al-topbar a.al-member { color: var(--al-topbar-muted); }
-.al-topbar :focus-visible { outline: 2px solid var(--al-topbar-text); outline-offset: 2px; }
-.al-topbar .al-segments { border-color: var(--al-topbar-muted); }
-.al-topbar .al-segments button { background: transparent; color: var(--al-topbar-text); }
-.al-topbar .al-segments button + button { border-left-color: var(--al-topbar-muted); }
-.al-topbar .al-segments button.is-active { background: var(--al-topbar-text); color: var(--al-topbar-bg); }
-.al-locale select { font: inherit; padding: 4px 6px; border: 1px solid var(--al-border); border-radius: var(--al-radius); background: var(--al-surface); color: inherit; }
+.al-nav__user { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.al-member { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--al-head-muted); text-decoration: none; }
+.al-nav__user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.al-member:hover .al-nav__user-name { text-decoration: underline; }
+.al-nav__logout { margin-left: auto; display: inline-flex; padding: 4px; border-radius: var(--al-radius); color: var(--al-head-text); font-size: 16px; }
+.al-nav__logout:hover { background: color-mix(in srgb, var(--al-head-text) 15%, transparent); }
+.al-nav__head :focus-visible { outline: 2px solid var(--al-head-text); outline-offset: 2px; }
+.al-nav__classic { color: var(--al-head-text); }
+.al-locale { display: flex; align-items: center; gap: 6px; color: var(--al-head-muted); }
+.al-locale select { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid var(--al-border); border-radius: var(--al-radius); background: var(--al-surface); color: var(--al-text); }
 .al-link { text-decoration: none; }
 .al-link:hover { text-decoration: underline; }
 
@@ -143,7 +133,8 @@ a { color: var(--al-link); }
 .al-skip:focus { top: 8px; }
 
 /* Main menu (sections), like the classic admin's left column. */
-.al-nav { background: var(--al-nav-bg); color: var(--al-nav-text); min-height: 0; overflow: auto; width: var(--al-nav-width); border-right: 1px solid var(--al-border); }
+.al-nav { display: flex; flex-direction: column; background: var(--al-nav-bg); color: var(--al-nav-text); min-height: 0; width: var(--al-nav-width); border-right: 1px solid var(--al-border); }
+.al-nav__menu { flex: 1; min-height: 0; overflow: auto; }
 .al-nav ul { list-style: none; margin: 0; padding: 8px 0; }
 .al-nav__link { display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 13px; color: inherit; text-decoration: none; border-left: 3px solid transparent; }
 .al-nav__link:hover { background: var(--al-nav-hover); }
@@ -153,12 +144,16 @@ a { color: var(--al-link); }
 .al-nav__icon--image { height: 16px; object-fit: contain; }
 /* Narrow windows: the menu shrinks to its icons (as in the classic admin); the
    titles stay for screen readers and show as tooltips. */
-@media (max-width: 1100px) and (min-width: 761px) {
-  .al-nav { width: 56px; }
+@media (max-width: 960px) and (min-width: 761px) {
+  .al-nav { width: 64px; }
   .al-nav__link { justify-content: center; padding: 12px 0; }
-  .al-nav__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .al-nav__title, .al-nav__user-name, .al-brand, .al-nav__classic { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .al-nav__head { padding: 10px 6px; justify-items: center; }
+  .al-nav__user { flex-direction: column; }
+  .al-nav__logout { margin-left: 0; }
+  .al-locale .al-icon-wrap { display: none; }
+  .al-locale select { width: 52px; padding: 2px; }
 }
-.al-topbar select { color: var(--al-text); }
 
 
 /* Section area */
@@ -334,7 +329,8 @@ textarea.al-input { resize: vertical; }
 .al-empty { padding: 40px 28px; color: var(--al-muted); }
 
 @media (max-width: 760px) {
-  .al-app { grid-template-columns: 1fr; grid-template-rows: 48px 40vh minmax(0, 1fr); }
+  .al-app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .al-nav { width: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--al-border); }
   .al-work.is-preview-split .al-preview { display: none; }
   .al-sidebar { border-right: 0; border-bottom: 1px solid var(--al-border); }
   .al-field { grid-template-columns: 1fr; }
@@ -386,7 +382,7 @@ textarea.al-input { resize: vertical; }
 .al-btn--danger { color: var(--al-danger); }
 
 /* Toasts */
-/* Bottom right above the action bar, never over the topbar. Clicks pass through
+/* Bottom right above the action bar, never over the menu head. Clicks pass through
    the toast (only its buttons take them), so it never blocks the page below. */
 .al-toasts { position: fixed; right: 16px; bottom: 76px; z-index: 1000; display: flex; flex-direction: column-reverse; gap: 8px; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
 .al-toasts .toast button { pointer-events: auto; }
@@ -713,10 +709,10 @@ html[data-skin="modern"] {
   --al-accent-strong: #0a58a8;
   --al-primary: #0b6bcb;
   --al-tab-active: #0b6bcb;
-  --al-topbar-bg: #fff;
-  --al-topbar-text: #1f2a37;
-  --al-topbar-muted: #56657a;
-  --al-topbar-border: #d7dee6;
+  --al-head-bg: #1f2a37;
+  --al-head-text: #fff;
+  --al-head-muted: #c5cfdb;
+  --al-head-border: #1f2a37;
   --al-nav-bg: #2b3746;
   --al-nav-text: #e8edf3;
   --al-nav-hover: rgb(255 255 255 / 8%);
@@ -732,3 +728,19 @@ html[data-skin="modern"] {
   --al-radius: 6px;
   --al-radius-lg: 10px;
 }
+
+/* Icons (Lucide, client/src/icons.js) */
+.al-icon-wrap, .al-nav__icon { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.al-icon { width: 1em; height: 1em; flex: none; }
+.al-nav__icon { font-size: 18px; }
+.al-segments button .al-icon-wrap { margin-right: 4px; vertical-align: -2px; }
+.al-segments--icons button .al-icon-wrap { margin-right: 0; }
+.al-btn .al-icon-wrap { vertical-align: -2px; }
+.al-btn--icon-only { display: inline-flex; align-items: center; justify-content: center; padding: 5px 8px; font-size: 16px; }
+
+/* Preview modes at the bottom right (editor action bar or under the preview). */
+.al-preview-switch { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.al-actions__end { margin-left: auto; }
+.al-preview { padding-bottom: 0; }
+.al-preview__toolbar { flex: none; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -12px; padding: 10px 12px; background: var(--al-actions-bg); border-top: 1px solid var(--al-border); }
+.al-preview__toolbar .al-preview-switch { margin-left: auto; }

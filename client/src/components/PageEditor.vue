@@ -5,6 +5,7 @@ import { createSubforms, provideFormState, useFormState } from '../form-state.js
 import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
 import HistoryViewer from './HistoryViewer.vue';
+import PreviewModeSwitch from './PreviewModeSwitch.vue';
 
 const props = defineProps({ id: { type: Number, required: true } });
 const emit = defineEmits(['saved', 'navigate']);
@@ -429,6 +430,8 @@ onBeforeUnmount(() => {
       <!-- Always rendered, so screen readers announce the message when it appears. -->
       <!-- Announced by the toast; this is the visual note next to the buttons. -->
       <span class="al-notice">{{ dirty ? '' : notice }}</span>
+      <!-- Without a preview its switch sits here; with one, under the preview. -->
+      <PreviewModeSwitch v-if="state.preview === 'off'" class="al-actions__end" />
     </footer>
   </section>
 </template>

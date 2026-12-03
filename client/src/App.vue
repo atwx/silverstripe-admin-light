@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { adminLink, boot, dismissToast, pageLink, state, toasts, withLocale, writePref } from './api.js';
+import { adminLink, boot, dismissToast, pageLink, state, toasts, withLocale } from './api.js';
 import PagesSection from './sections/PagesSection.vue';
 import FormSection from './sections/FormSection.vue';
 import ModelSection from './sections/ModelSection.vue';
 import ReportSection from './sections/ReportSection.vue';
 import FilesSection from './sections/FilesSection.vue';
 import LoginDialog from './components/LoginDialog.vue';
+import AlIcon from './components/AlIcon.vue';
+import { icon, MENU_ICONS } from './icons.js';
 
 const section = ref(null);
 // Path below the admin base, e.g. "security/users/EditForm/field/users/item/3".
@@ -84,15 +86,6 @@ function changeLocale(event) {
   window.history.replaceState(window.history.state, '', url);
 }
 
-function setPreview(mode) {
-  state.preview = mode;
-  writePref('preview', mode);
-}
-
-function setDevice(device) {
-  state.device = device;
-  writePref('device', device);
-}
 
 function onPopState() {
   current.value = fromLocation();
@@ -126,32 +119,26 @@ onBeforeUnmount(() => {
   <div class="al-app cms">
     <!-- Class names of the classic skip link and target (Behat accessibility steps). -->
     <a class="al-skip cms-container-skip-link" href="#al-content">Skip main navigation</a>
-    <header class="al-topbar">
-      <a class="al-brand cms-sitename__title" :href="withLocale(boot.base)">{{ boot.siteTitle }}</a>
-      <span class="al-spacer"></span>
-
-
-      <a v-if="!boot.takeover" class="al-link" :href="withLocale(boot.classicAdmin)">Classic admin</a>
-      <a v-if="boot.member && boot.profile" class="al-link al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)">{{ boot.member }}</a>
-      <span v-else-if="boot.member" class="al-member">{{ boot.member }}</span>
-      <a v-if="boot.logout" class="al-link cms-login-status__logout-link" :href="boot.logout">Log out</a>
-      <template v-if="menuItem?.kind === 'pages'">
-        <div class="al-segments al-segments--small" role="group" aria-label="Preview">
-          <button v-for="[mode, label] in [['off', 'Editor'], ['split', 'Split'], ['only', 'Preview']]" :key="mode" type="button" :aria-pressed="state.preview === mode" :class="{ 'is-active': state.preview === mode }" @click="setPreview(mode)">{{ label }}</button>
-        </div>
-        <div v-if="state.preview !== 'off'" class="al-segments al-segments--small" role="group" aria-label="Device width">
-          <button v-for="[device, label] in [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['mobile', 'Mobile']]" :key="device" type="button" :aria-pressed="state.device === device" :class="{ 'is-active': state.device === device }" @click="setDevice(device)">{{ label }}</button>
-        </div>
-      </template>
-      <label v-if="boot.locales?.length" class="al-locale">
-        <span class="al-visually-hidden">Locale</span>
-        <select :value="state.locale" @change="changeLocale">
-          <option v-for="locale in boot.locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
-        </select>
-      </label>
-    </header>
     <!-- "cms-menu": ID of the classic menu (Behat: I should see the admin menu). -->
-    <nav id="cms-menu" class="al-nav" aria-label="Main menu">
+    <!-- Site name, user and locale above the menu, as in the classic admin. -->
+    <div class="al-nav">
+      <header class="al-nav__head">
+        <a class="al-brand cms-sitename__title" :href="withLocale(boot.base)" :title="boot.siteTitle">{{ boot.siteTitle }}</a>
+        <div class="al-nav__user">
+          <a v-if="boot.member && boot.profile" class="al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :title="boot.member" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)"><AlIcon name="user" /><span class="al-nav__user-name">{{ boot.member }}</span></a>
+          <span v-else-if="boot.member" class="al-member"><AlIcon name="user" /><span class="al-nav__user-name">{{ boot.member }}</span></span>
+          <a v-if="boot.logout" class="al-nav__logout cms-login-status__logout-link" :href="boot.logout" title="Log out"><AlIcon name="log-out" /><span class="al-visually-hidden">Log out</span></a>
+        </div>
+        <a v-if="!boot.takeover" class="al-link al-nav__classic" :href="withLocale(boot.classicAdmin)">Classic admin</a>
+        <label v-if="boot.locales?.length" class="al-locale">
+          <span class="al-visually-hidden">Locale</span>
+          <AlIcon name="languages" />
+          <select :value="state.locale" @change="changeLocale">
+            <option v-for="locale in boot.locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
+          </select>
+        </label>
+      </header>
+    <nav id="cms-menu" class="al-nav__menu" aria-label="Main menu">
       <ul>
         <li v-for="item in boot.menu" :key="item.code">
           <a
@@ -162,13 +149,14 @@ onBeforeUnmount(() => {
             :aria-current="item.segment === current && item.kind !== 'external' ? 'page' : null"
             @click="go(item, $event)"
           >
-            <img v-if="item.iconUrl && !item.icon" class="al-nav__icon al-nav__icon--image" :src="item.iconUrl" alt="">
-            <span v-else class="al-nav__icon" :class="item.icon || 'font-icon-circle-star'" aria-hidden="true"></span>
+            <img v-if="item.iconUrl && !MENU_ICONS[item.icon]" class="al-nav__icon al-nav__icon--image" :src="item.iconUrl" alt="">
+            <span v-else class="al-nav__icon" aria-hidden="true" v-html="icon(MENU_ICONS[item.icon] || 'layout-grid')"></span>
             <span class="al-nav__title">{{ item.title }}</span>
           </a>
         </li>
       </ul>
     </nav>
+    </div>
     <main id="al-content" class="al-content cms-container-skip-link-target" tabindex="-1">
       <PagesSection v-if="menuItem?.kind === 'pages'" ref="section" />
       <FormSection v-else-if="menuItem?.kind === 'form'" :key="menuItem.segment" ref="section" :segment="menuItem.segment" />

@@ -10,6 +10,7 @@
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "@tiptap/vue-3": "^3.34.0",
+    "lucide-static": "0.468.0",
     "vue": "^3.5.0",
     "wunderbaum": "0.15.0"
   },
