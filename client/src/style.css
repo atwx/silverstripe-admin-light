@@ -791,5 +791,6 @@ html[data-skin="modern"] {
 .wunderbaum i.wb-checkbox.al-tree-check.is-checked::before, .wunderbaum i.wb-checkbox.al-tree-check.is-mixed::before { border-color: var(--al-accent); background: var(--al-accent); }
 .wunderbaum i.wb-checkbox.al-tree-check.is-checked::after { content: ""; position: absolute; width: 11px; height: 11px; background: var(--al-accent-text); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .wunderbaum i.wb-checkbox.al-tree-check.is-mixed::after { content: ""; position: absolute; width: 8px; height: 2px; background: var(--al-accent-text); }
-.wunderbaum i.wb-checkbox.al-tree-check { position: relative; width: 22px; min-width: 22px; font-size: 0; }
-.wunderbaum i.wb-checkbox.al-tree-check::before { flex: none; }
+.wunderbaum i.wb-checkbox.al-tree-check { position: relative; display: inline-flex !important; width: 22px; min-width: 22px; height: 100%; }
+.wunderbaum i.wb-checkbox.al-tree-check::before { display: block; flex: none; }
+.wunderbaum i.wb-checkbox.al-tree-check::after { top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); }
