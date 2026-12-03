@@ -166,7 +166,45 @@ class GridFieldData
                 ? _t('SilverStripe\\Forms\\GridField\\GridField.Print', 'Print')
                 : null,
             'readOnly' => $gridField->isReadonly(),
+            // Drag and drop sorting (GridFieldOrderableRows), while no column sort is active.
+            'orderable' => $this->orderable($gridField),
         ];
+    }
+
+    private const ORDERABLE_ROWS = 'Symbiote\\GridFieldExtensions\\GridFieldOrderableRows';
+
+    /**
+     * Whether the rows can be sorted by drag and drop (symbiote's GridFieldOrderableRows).
+     */
+    public function orderable(GridField $gridField): bool
+    {
+        if (!class_exists(self::ORDERABLE_ROWS) || $gridField->isReadonly()) {
+            return false;
+        }
+        $component = $gridField->getConfig()->getComponentByType(self::ORDERABLE_ROWS);
+        return $component
+            && $component->getImmediateUpdate()
+            && !$gridField->getState()->GridFieldSortableHeader->SortColumn
+            && singleton($gridField->getModelClass())->canEdit();
+    }
+
+    /**
+     * New order of the rows of the current page, saved like GridFieldOrderableRows'
+     * own reorder request does (its sort field, pages before kept in place).
+     *
+     * @param list<int> $ids
+     */
+    public function reorder(GridField $gridField, array $ids): bool
+    {
+        if (!$this->orderable($gridField) || !$ids) {
+            return false;
+        }
+        $component = $gridField->getConfig()->getComponentByType(self::ORDERABLE_ROWS);
+        $ids = array_values(array_map('intval', $ids));
+        // executeReorder() is protected; it is what handleReorder() runs.
+        return (bool) (function (GridField $grid, array $sortedIDs) {
+            return $this->executeReorder($grid, $sortedIDs);
+        })->call($component, $gridField, $ids);
     }
 
     /**

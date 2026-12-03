@@ -922,8 +922,12 @@ class AdminLight extends Controller
         $gridField = $resolved['gridField'];
         $data = GridFieldData::singleton();
         try {
-            // "Link existing": the record ID comes from the link search.
-            if ((string) $request->postVar('action') === 'link') {
+            // Drag and drop sorting: the IDs of the page's rows in their new order.
+            if ((string) $request->postVar('action') === 'reorder') {
+                if (!$data->reorder($gridField, (array) $request->postVar('ids'))) {
+                    return $this->json(['error' => 'These records cannot be sorted here'], 400);
+                }
+            } elseif ((string) $request->postVar('action') === 'link') {
                 if (!$data->link($gridField, (int) $request->postVar('id'))) {
                     return $this->json(['error' => 'Cannot link records here'], 400);
                 }

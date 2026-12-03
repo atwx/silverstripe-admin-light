@@ -207,6 +207,67 @@ const ROW_CONFIRM = [
   ['gridfield-button-delete', 'Are you sure you want to delete this record?', 'Deleted'],
 ];
 
+// Drag and drop sorting (GridFieldOrderableRows): rows by their grip; the
+// buttons next to it move by one for the keyboard.
+const dragFrom = ref(-1);
+const dropAt = ref(-1);
+const armed = ref(null);
+
+async function reorder(from, to) {
+  if (from === to || from < 0 || to < 0 || to >= rows.value.length || loading.value) {
+    return;
+  }
+  const ids = rows.value.map((row) => row.id);
+  const [moved] = ids.splice(from, 1);
+  ids.splice(to, 0, moved);
+  loading.value = true;
+  error.value = '';
+  try {
+    const result = await post('/grid-action', {
+      ...gridParams,
+      path: data.value.path,
+      state: JSON.stringify(tables?.state || {}),
+      action: 'reorder',
+      ids,
+    });
+    data.value = result;
+    showToast(result.toast || 'Records reordered.', 'success');
+    tables?.changed(data.value.name);
+  } catch (e) {
+    error.value = e.message;
+    showToast(e.message, 'error');
+  } finally {
+    loading.value = false;
+  }
+}
+
+function rowDragStart(event, index) {
+  dragFrom.value = index;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', String(index));
+}
+
+function rowDragOver(event, index) {
+  if (dragFrom.value < 0) {
+    return;
+  }
+  event.preventDefault();
+  dropAt.value = index;
+}
+
+function rowDrop(event, index) {
+  event.preventDefault();
+  const from = dragFrom.value;
+  rowDragEnd();
+  reorder(from, index);
+}
+
+function rowDragEnd() {
+  dragFrom.value = -1;
+  dropAt.value = -1;
+  armed.value = null;
+}
+
 async function runAction(row, action) {
   openMenu.value = null;
   if (action.type === 'edit') {
@@ -418,6 +479,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
         <caption v-if="data.title" class="al-visually-hidden">{{ data.title }}</caption>
         <thead>
           <tr>
+            <th v-if="data.orderable" scope="col" class="al-dt__order-col"><span class="al-visually-hidden">Order</span></th>
             <th
               v-for="column in data.columns"
               :key="column.name"
@@ -435,7 +497,23 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
           </tr>
         </thead>
         <tbody class="ss-gridfield-items">
-          <tr v-for="(row, index) in rows" :key="row.id" class="ss-gridfield-item" :class="{ 'is-link': row.link, first: index === 0, last: index === rows.length - 1 }" @click="open(row, $event)">
+          <tr
+            v-for="(row, index) in rows"
+            :key="row.id"
+            class="ss-gridfield-item"
+            :class="{ 'is-link': row.link, first: index === 0, last: index === rows.length - 1, 'is-dragging': dragFrom === index, 'is-drop-target': dropAt === index && dragFrom !== index }"
+            :draggable="data.orderable && armed === row.id ? 'true' : null"
+            @click="open(row, $event)"
+            @dragstart="rowDragStart($event, index)"
+            @dragover="rowDragOver($event, index)"
+            @drop="rowDrop($event, index)"
+            @dragend="rowDragEnd"
+          >
+            <td v-if="data.orderable" class="al-dt__order" @click.stop>
+              <span class="al-dt__grip" aria-hidden="true" title="Drag to sort" @mousedown="armed = row.id" @mouseup="armed = null">⋮⋮</span>
+              <button type="button" class="al-dt__move" :disabled="index === 0 || loading" :aria-label="`Move up ${rowLabel(row)}`" @click="reorder(index, index - 1)">↑</button>
+              <button type="button" class="al-dt__move" :disabled="index === rows.length - 1 || loading" :aria-label="`Move down ${rowLabel(row)}`" @click="reorder(index, index + 1)">↓</button>
+            </td>
             <!-- Cell HTML straight in the cell, as in the classic GridField (Behat steps
                  find a row by the element holding its text and look for buttons next to it). -->
             <td v-for="(cell, index) in row.cells" :key="data.columns[index]?.name || index" :class="`col-${(data.columns[index]?.name || '').replace(/\./g, '-')}`" v-html="cell"></td>
@@ -463,7 +541,7 @@ const rows = computed(() => data.value.rows.map((row) => ({ ...row, cells: row.c
           </tr>
           <!-- Wording of the classic GridField for an empty list. -->
           <tr v-if="!rows.length" class="ss-gridfield-item ss-gridfield-no-items">
-            <td :colspan="data.columns.length + (hasActions ? 1 : 0)" class="al-hint">No items found</td>
+            <td :colspan="data.columns.length + (hasActions ? 1 : 0) + (data.orderable ? 1 : 0)" class="al-hint">No items found</td>
           </tr>
         </tbody>
       </table>

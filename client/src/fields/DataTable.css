@@ -185,3 +185,11 @@
 /* Thumbnails with a fixed size (CMSThumbnail is a cropped square): show logos and
    landscape images whole. */
 .al-dt__table td img[width][height] { width: 48px; height: 48px; object-fit: contain; }
+/* Drag and drop sorting (GridFieldOrderableRows) */
+.al-dt__order-col, .al-dt__order { width: 1%; white-space: nowrap; }
+.al-dt__grip { cursor: grab; color: var(--al-subtle); padding: 0 4px; letter-spacing: -2px; user-select: none; }
+.al-dt__move { width: 24px; height: 24px; border: 0; border-radius: 4px; background: none; color: var(--al-muted); cursor: pointer; font: inherit; }
+.al-dt__move:hover:not(:disabled) { background: var(--al-surface-2); color: var(--al-text); }
+.al-dt__move:disabled { opacity: .3; }
+.al-dt__table tr.is-dragging { opacity: .5; }
+.al-dt__table tr.is-drop-target td { box-shadow: inset 0 2px 0 var(--al-accent); }
