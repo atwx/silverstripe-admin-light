@@ -4,7 +4,7 @@ import { reactive } from 'vue';
 export const boot = JSON.parse(document.getElementById('admin-light-boot')?.textContent || '{}');
 
 /** Shared client state: current locale and page. */
-function readPref(key, fallback) {
+export function readPref(key, fallback) {
   try {
     return window.localStorage.getItem(`admin-light.${key}`) || fallback;
   } catch {

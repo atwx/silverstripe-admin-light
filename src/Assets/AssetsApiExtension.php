@@ -343,7 +343,7 @@ class AssetsApiExtension extends Extension
         $folders = [];
         foreach (Folder::get()->sort('FileFilename', 'ASC')->limit(2000) as $folder) {
             if ($folder->canView()) {
-                $folders[] = ['id' => (int) $folder->ID, 'title' => (string) $folder->Title, 'path' => (string) $folder->getFilename(), 'canEdit' => (bool) $folder->canEdit()];
+                $folders[] = ['id' => (int) $folder->ID, 'parentId' => (int) $folder->ParentID, 'title' => (string) $folder->Title, 'path' => (string) $folder->getFilename(), 'canEdit' => (bool) $folder->canEdit()];
             }
         }
         return $this->owner->json(['folders' => $folders]);

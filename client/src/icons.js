@@ -13,6 +13,9 @@ import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import listTree from 'lucide-static/icons/list-tree.svg?raw';
 import network from 'lucide-static/icons/network.svg?raw';
 import contact from 'lucide-static/icons/contact.svg?raw';
+import folderOpen from 'lucide-static/icons/folder-open.svg?raw';
+import panelLeftClose from 'lucide-static/icons/panel-left-close.svg?raw';
+import panelLeftOpen from 'lucide-static/icons/panel-left-open.svg?raw';
 import list from 'lucide-static/icons/list.svg?raw';
 import filter from 'lucide-static/icons/filter.svg?raw';
 import plus from 'lucide-static/icons/plus.svg?raw';
@@ -67,6 +70,9 @@ const SOURCES = {
   'list-tree': listTree,
   'network': network,
   'contact': contact,
+  'folder-open': folderOpen,
+  'panel-left-close': panelLeftClose,
+  'panel-left-open': panelLeftOpen,
   'list': list,
   'filter': filter,
   'plus': plus,

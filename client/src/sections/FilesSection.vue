@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { adminLink, get, navigate, post, showToast, upload } from '../api.js';
+import { adminLink, get, navigate, post, readPref, showToast, upload, writePref } from '../api.js';
 import Modal from '../components/Modal.vue';
 import FileEditor from '../components/FileEditor.vue';
 import FileSelectPanel from '../components/FileSelectPanel.vue';
+import FolderTree from '../components/FolderTree.vue';
 import { icon } from '../icons.js';
 
 /**
@@ -49,6 +50,14 @@ function goTo(path, options = {}) {
   } else {
     navigate(path, options);
   }
+}
+
+// Folder tree beside the gallery (not in the picker); it can be collapsed (remembered).
+const folderTree = ref(null);
+const treeOpen = ref(readPref('folderTree', 'open') !== 'closed');
+function toggleTree() {
+  treeOpen.value = !treeOpen.value;
+  writePref('folderTree', treeOpen.value ? 'open' : 'closed');
 }
 
 const folder = ref(null);
@@ -187,6 +196,10 @@ async function load() {
     const data = await get(`/assets/folder/${folderId.value}`, params);
     if (no === loadNo) {
       folder.value = data;
+      // The folder tree follows new, renamed, moved or deleted subfolders.
+      if (!applied.value && page.value === 1) {
+        folderTree.value?.sync(folderId.value, (data.children?.nodes || []).filter((item) => item.type === 'folder'));
+      }
       if (focusGalleryAfterLoad) {
         focusGalleryAfterLoad = false;
         nextTick(focusContainer);
@@ -831,6 +844,18 @@ function statusOf(item) {
 <template>
   <!-- "cms-content AssetAdmin", "breadcrumb__container": classic classes of the files section (Behat). -->
   <section class="al-files" :class="{ 'has-editor': !!editId, 'al-files--select': isSelect, 'cms-content AssetAdmin': !isSelect }" :aria-busy="loading">
+    <aside v-if="!isSelect" class="al-files__tree" :class="{ 'is-collapsed': !treeOpen }" aria-label="Folders">
+      <div class="al-files__tree-head">
+        <h2 v-show="treeOpen" class="al-files__tree-title">Folders</h2>
+        <button type="button" class="al-btn al-btn--small al-btn--quiet al-btn--icon-only" :aria-expanded="treeOpen" aria-controls="al-files-folder-tree" :title="treeOpen ? 'Hide folders' : 'Show folders'" @click="toggleTree">
+          <span class="al-icon-wrap" aria-hidden="true" v-html="icon(treeOpen ? 'panel-left-close' : 'panel-left-open')"></span>
+          <span class="al-visually-hidden">{{ treeOpen ? 'Hide folders' : 'Show folders' }}</span>
+        </button>
+      </div>
+      <div v-show="treeOpen" id="al-files-folder-tree" class="al-files__tree-body">
+        <FolderTree ref="folderTree" :current="folderId" @open="(id) => goTo(browsePath(id))" />
+      </div>
+    </aside>
     <div class="al-files__main">
       <header class="al-editor__header al-files__header breadcrumb__container">
         <!-- "breadcrumb__item(-title)": classes of the classic breadcrumbs (Behat). -->
