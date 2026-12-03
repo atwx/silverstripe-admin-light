@@ -742,7 +742,7 @@ class AdminLight extends Controller
      * The classic admin's menu, with the kind of each section: "pages" and
      * "form" are rendered here, "external" items link to the classic admin.
      *
-     * @return list<array{code: string, title: string, link: string, icon: ?string, kind: string, segment: ?string}>
+     * @return list<array{code: string, title: string, link: string, icon: ?string, iconUrl: ?string, kind: string, segment: ?string}>
      */
     protected function menu(): array
     {
@@ -755,7 +755,10 @@ class AdminLight extends Controller
                 'code' => (string) $code,
                 'title' => (string) $item->title,
                 'link' => $kind === 'external' ? $classic : $this->Link($segment),
-                'icon' => $item->iconClass ?: null,
+                // Font icon of the section (menu_icon_class), or an image (menu_icon).
+                'icon' => $item->iconClass ?: ($item->controller ? LeftAndMain::menu_icon_class_for_class($item->controller) : null) ?: null,
+                'iconUrl' => $item->controller && ($image = Config::forClass($item->controller)->get('menu_icon'))
+                    ? ModuleResourceLoader::resourceURL($image) : null,
                 'kind' => $kind,
                 'segment' => $segment,
             ];

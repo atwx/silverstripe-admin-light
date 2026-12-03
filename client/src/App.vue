@@ -161,7 +161,8 @@ onBeforeUnmount(() => {
             :aria-current="item.segment === current && item.kind !== 'external' ? 'page' : null"
             @click="go(item, $event)"
           >
-            <span class="al-nav__icon" :class="item.icon" aria-hidden="true"></span>
+            <img v-if="item.iconUrl && !item.icon" class="al-nav__icon al-nav__icon--image" :src="item.iconUrl" alt="">
+            <span v-else class="al-nav__icon" :class="item.icon || 'font-icon-circle-star'" aria-hidden="true"></span>
             <span class="al-nav__title">{{ item.title }}</span>
           </a>
         </li>

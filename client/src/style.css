@@ -52,6 +52,8 @@
   --al-nav-active-text: #22344f;
   --al-nav-active-border: #005a93;
   --al-nav-focus: #0071c4;
+  /* Action bar under the editors */
+  --al-actions-bg: #e9f0f4;
   /* The form card of the editors */
   --al-form-bg: transparent;
   --al-form-border: transparent;
@@ -147,7 +149,10 @@ a { color: var(--al-link); }
 .al-nav__link:hover { background: var(--al-nav-hover); }
 .al-nav__link:focus-visible { outline: 2px solid var(--al-nav-focus); outline-offset: -2px; }
 .al-nav__link.is-active { background: var(--al-nav-active-bg); color: var(--al-nav-active-text); border-left-color: var(--al-nav-active-border); font-weight: 600; }
-.al-nav__icon { width: 18px; text-align: center; font-size: 16px; }
+.al-nav__icon { flex: none; width: 18px; text-align: center; font-size: 16px; line-height: 1; }
+.al-nav__icon--image { height: 16px; object-fit: contain; }
+.al-topbar select { color: var(--al-text); }
+
 
 /* Section area */
 .al-content { min-height: 0; min-width: 0; overflow: auto; display: flex; flex-direction: column; }
@@ -303,7 +308,7 @@ textarea.al-input { resize: vertical; }
   align-items: center;
   gap: 10px;
   padding: 10px 28px;
-  background: var(--al-surface);
+  background: var(--al-actions-bg);
   border-top: 1px solid var(--al-border);
 }
 .al-btn { font: inherit; padding: 7px 16px; border: 1px solid var(--al-border); border-radius: var(--al-radius); background: var(--al-surface); color: var(--al-text); cursor: pointer; }
@@ -711,6 +716,7 @@ html[data-skin="modern"] {
   --al-nav-active-text: #fff;
   --al-nav-active-border: #0b6bcb;
   --al-nav-focus: #fff;
+  --al-actions-bg: #fff;
   --al-form-bg: #fff;
   --al-form-border: #d7dee6;
   --al-form-radius: 8px;
