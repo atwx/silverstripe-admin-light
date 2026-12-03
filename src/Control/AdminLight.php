@@ -1890,6 +1890,29 @@ class AdminLight extends Controller
         return $html;
     }
 
+    /**
+     * SiteTree sets the publish button from the page's own record (stagesDiffer()),
+     * so a saved but unpublished block left it at "Published". Blocks and other
+     * owned records count too: then it is in its "Publish" state.
+     *
+     * @param list<array<string, mixed>> $actions
+     * @return list<array<string, mixed>>
+     */
+    protected function publishState(SiteTree $record, array $actions): array
+    {
+        foreach ($actions as &$action) {
+            if ($action['name'] === 'publish' && !empty($action['outline'])
+                && $record->hasMethod('stagesDifferRecursive') && $record->stagesDifferRecursive()
+            ) {
+                $action['title'] = $action['textAlternate'] ?: $action['title'];
+                $action['icon'] = $action['iconAlternate'] ?: $action['icon'];
+                $action['primary'] = true;
+                $action['outline'] = false;
+            }
+        }
+        return $actions;
+    }
+
     protected function payload(SiteTree $record, Form $form, string $which): array
     {
         $index = SiteTreeIndex::forCurrentState(SiteTree::class);
@@ -1916,7 +1939,7 @@ class AdminLight extends Controller
             ],
             'form' => $which,
             // The page's own CMS actions (save, publish, More options …).
-            'actions' => PageEditorLayout::singleton()->placeActions($this->actionsOf($cmsActions = $record->getCMSActions())),
+            'actions' => PageEditorLayout::singleton()->placeActions($this->publishState($record, $this->actionsOf($cmsActions = $record->getCMSActions()))),
             'moreInfo' => $this->moreOptionsInfo($cmsActions),
             'fields' => $this->schema($form),
             'layout' => $this->pageLayout($record, $form, $which),
