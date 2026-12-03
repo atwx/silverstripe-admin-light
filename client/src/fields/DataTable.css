@@ -182,3 +182,6 @@
 .al-dt td .badge { margin-left: 0.4em; }
 /* Thumbnails in list columns (e.g. CMSThumbnail) at row height. */
 .al-dt__table td img { width: auto; height: auto; max-height: 48px; max-width: 96px; border-radius: var(--al-radius); vertical-align: middle; }
+/* Thumbnails with a fixed size (CMSThumbnail is a cropped square): show logos and
+   landscape images whole. */
+.al-dt__table td img[width][height] { width: 48px; height: 48px; object-fit: contain; }

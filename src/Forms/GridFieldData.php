@@ -118,7 +118,7 @@ class GridFieldData
             }
             $cells = [];
             foreach ($names as $name) {
-                $cells[] = (string) $columns->getColumnContent($gridField, $record, $name);
+                $cells[] = $this->thumbnail($record, $name) ?? (string) $columns->getColumnContent($gridField, $record, $name);
             }
             $id = $record->ID ?? null;
             $rows[] = [
@@ -373,5 +373,31 @@ class GridFieldData
     private function filterHeader(GridField $gridField): ?GridFieldFilterHeader
     {
         return $gridField->getConfig()->getComponentByType(GridFieldFilterHeader::class);
+    }
+
+    /**
+     * "Image.CMSThumbnail" columns: CMSThumbnail crops to a square (Fill), which
+     * cuts logos and landscape images. A thumbnail that keeps the whole image
+     * instead (vector images as they are).
+     */
+    private function thumbnail(object $record, string $column): ?string
+    {
+        if (!preg_match('/^(.+)\.(CMSThumbnail|StripThumbnail)$/', $column, $m) || !method_exists($record, 'relObject')) {
+            return null;
+        }
+        try {
+            $image = $record->relObject($m[1]);
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (!$image instanceof \SilverStripe\Assets\Image || !$image->exists()) {
+            return null;
+        }
+        $thumb = $image->getIsImage() ? ($image->FitMax(192, 96) ?: $image) : $image;
+        return sprintf(
+            '<img src="%s" alt="%s" loading="lazy">',
+            htmlspecialchars((string) $thumb->getURL(), ENT_QUOTES),
+            htmlspecialchars((string) $image->Title, ENT_QUOTES)
+        );
     }
 }
