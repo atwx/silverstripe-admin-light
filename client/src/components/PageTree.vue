@@ -226,7 +226,9 @@ onMounted(() => {
       expanderExpanded: `<i class="wb-expander">${icon('chevron-down')}</i>`,
       expanderCollapsed: `<i class="wb-expander">${icon('chevron-right')}</i>`,
       expanderLazy: `<i class="wb-expander">${icon('chevron-right')}</i>`,
-      loading: `<i class="wb-icon al-spin">${icon('loader-circle')}</i>`,
+      // A class, not HTML: Wunderbaum keeps the element (expander or icon) and only
+      // swaps its class, so it still finds it afterwards (style.css draws the spinner).
+      loading: 'al-tree-loading',
       error: `<i class="wb-icon">${icon('triangle-alert')}</i>`,
       noData: `<i class="wb-icon">${icon('ban')}</i>`,
       doc: treeIcon('font-icon-page'),
