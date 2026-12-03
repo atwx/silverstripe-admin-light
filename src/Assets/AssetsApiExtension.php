@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Atwx\AdminLight\Assets;
 
+use SilverStripe\AssetAdmin\Forms\UploadField;
 use Atwx\AdminLight\Control\AdminLight;
 use Atwx\AdminLight\Forms\SchemaBuilder;
 use SilverStripe\AssetAdmin\Controller\AssetAdmin;
@@ -51,6 +52,7 @@ class AssetsApiExtension extends Extension
         'apiAssetEditImage',
         'apiAssetBulk',
         'apiAssetFolders',
+        'apiAssetThumbnails',
         'apiAssetHistory',
     ];
 
@@ -63,6 +65,7 @@ class AssetsApiExtension extends Extension
         'api/assets/edit-image' => 'apiAssetEditImage',
         'api/assets/bulk' => 'apiAssetBulk',
         'api/assets/folders' => 'apiAssetFolders',
+        'api/assets/thumbnails' => 'apiAssetThumbnails',
         'api/assets/history/$ID!' => 'apiAssetHistory',
     ];
 
@@ -336,6 +339,32 @@ class AssetsApiExtension extends Extension
             return $this->error($e->getResponse());
         }
         return $this->owner->json(['versions' => json_decode((string) $response->getBody(), true) ?: []]);
+    }
+
+    /**
+     * Thumbnails the gallery lacks. The folder listing (AssetAdminOpen) only
+     * returns thumbnails that exist, so images that did not come in through the
+     * admin have none; the client asks for those in small batches.
+     */
+    public function apiAssetThumbnails(HTTPRequest $request): HTTPResponse
+    {
+        $ids = array_slice(array_filter(array_map('intval', explode(',', (string) $request->getVar('ids')))), 0, 20);
+        $generator = Injector::inst()->get('SilverStripe\\AssetAdmin\\Model\\ThumbnailGenerator.assetadmin');
+        $width = (int) AssetAdmin::config()->get('thumbnail_width');
+        $height = (int) AssetAdmin::config()->get('thumbnail_height');
+        $smallWidth = (int) UploadField::config()->uninherited('thumbnail_width');
+        $smallHeight = (int) UploadField::config()->uninherited('thumbnail_height');
+        $thumbnails = [];
+        foreach ($ids ? File::get()->byIDs($ids) : [] as $file) {
+            if (!$file->canView() || !$file->getIsImage()) {
+                continue;
+            }
+            $thumbnails[(int) $file->ID] = [
+                'thumbnail' => $generator->generateThumbnailLink($file, $width, $height),
+                'smallThumbnail' => $generator->generateThumbnailLink($file, $smallWidth, $smallHeight),
+            ];
+        }
+        return $this->owner->json(['thumbnails' => $thumbnails]);
     }
 
     public function apiAssetFolders(HTTPRequest $request): HTTPResponse

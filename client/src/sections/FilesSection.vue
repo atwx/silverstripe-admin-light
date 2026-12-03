@@ -180,6 +180,33 @@ function filePath(id, parent = folderId.value) {
 }
 
 let loadNo = 0;
+
+/**
+ * The listing has thumbnails only where they exist already (images uploaded
+ * elsewhere have none); generate the missing ones in batches, page by page.
+ */
+async function fillThumbnails(no) {
+  const missing = (folder.value?.children?.nodes || []).filter((item) => item.category === 'image' && !item.thumbnail && item.exists !== false);
+  for (let i = 0; i < missing.length && no === loadNo; i += 10) {
+    const batch = missing.slice(i, i + 10);
+    try {
+      const { thumbnails } = await get('/assets/thumbnails', { ids: batch.map((item) => item.id).join(',') });
+      if (no !== loadNo) {
+        return;
+      }
+      for (const item of folder.value.children.nodes) {
+        const found = thumbnails?.[item.id];
+        if (found) {
+          item.thumbnail = found.thumbnail || item.thumbnail;
+          item.smallThumbnail = found.smallThumbnail || item.smallThumbnail;
+        }
+      }
+    } catch (e) {
+      return;
+    }
+  }
+}
+
 async function load() {
   const no = ++loadNo;
   loading.value = true;
@@ -196,6 +223,7 @@ async function load() {
     const data = await get(`/assets/folder/${folderId.value}`, params);
     if (no === loadNo) {
       folder.value = data;
+      fillThumbnails(no);
       // The folder tree follows new, renamed, moved or deleted subfolders.
       if (!applied.value && page.value === 1) {
         folderTree.value?.sync(folderId.value, (data.children?.nodes || []).filter((item) => item.type === 'folder'));
