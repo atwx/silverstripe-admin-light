@@ -233,7 +233,9 @@ Atwx\AdminLight\Control\AdminLight:
     font: 'Inter, sans-serif'
   extra_css:                    # loaded after the admin's CSS
     - 'app/client/admin-light.css'
-  include_leftandmain_css: true # also LeftAndMain.extra_requirements_css (default)
+  include_leftandmain_css: true # also LeftAndMain.extra_requirements_css (default),
+  leftandmain_css_exclude:      # except the classic admin's own UI (defaults:
+    - 's2hub/'                  # silverstripe/, dnadesign/, symbiote/, tractorcow/)
 ```
 
 Icons given as classes (page types' `cms_icon_class`, sections' `menu_icon_class`, blocks'

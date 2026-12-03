@@ -183,6 +183,20 @@ class AdminLight extends Controller
      */
     private static bool $include_leftandmain_css = true;
 
+    /**
+     * Stylesheets of LeftAndMain.extra_requirements_css left out: those of the
+     * classic admin's own UI, which admin-light replaces (prefixes of module
+     * resources or paths).
+     *
+     * @var list<string>
+     */
+    private static array $leftandmain_css_exclude = [
+        'silverstripe/',
+        'dnadesign/',
+        'symbiote/',
+        'tractorcow/',
+    ];
+
     private static array $allowed_actions = [
         'index',
         'apiTree',
@@ -396,7 +410,7 @@ class AdminLight extends Controller
             foreach ((array) Config::inst()->get(LeftAndMain::class, 'extra_requirements_css') as $key => $value) {
                 // A list of paths, or path => options (media …).
                 $path = is_string($key) ? $key : $value;
-                if (is_string($path) && $path !== '') {
+                if (is_string($path) && $path !== '' && !$this->excludedStylesheet($path)) {
                     $sheets[] = $path;
                 }
             }
@@ -407,6 +421,17 @@ class AdminLight extends Controller
             }
         }
         return array_values(array_unique($sheets));
+    }
+
+    private function excludedStylesheet(string $path): bool
+    {
+        $normalised = ltrim(preg_replace('#^vendor/#', '', $path), '/');
+        foreach ((array) static::config()->get('leftandmain_css_exclude') as $prefix) {
+            if (is_string($prefix) && $prefix !== '' && str_starts_with($normalised, $prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

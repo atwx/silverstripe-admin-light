@@ -801,7 +801,10 @@ html[data-skin="modern"] {
 .al-ico--svg::before, .al-ico--css::before { content: none !important; }
 .al-ico.al-ico--css { background-size: contain !important; background-repeat: no-repeat !important; background-position: center !important; }
 .al-nav__icon .al-ico { width: 20px; height: 20px; font-size: 18px; }
-.wunderbaum i.wb-icon.al-ico { width: 18px; height: 18px; font-size: 15px; }
+/* One size for every tree icon: Lucide SVGs fill the box like the icon modules'
+   graphics do; font glyphs at the matching size. */
+.wunderbaum i.wb-icon.al-ico { width: 18px !important; height: 18px !important; font-size: 17px; }
+.wunderbaum i.wb-icon.al-ico .al-icon { width: 100% !important; height: 100% !important; }
 .al-block__icon .al-ico, .al-area__typeicon .al-ico { width: 20px; height: 20px; font-size: 18px; }
 .al-add-page__icon { display: inline-flex; padding-top: 2px; color: var(--al-muted); }
 .al-add-page__icon .al-ico { width: 22px; height: 22px; font-size: 18px; }
