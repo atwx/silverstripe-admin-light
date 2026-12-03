@@ -588,7 +588,7 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .gallery-item__thumb--folder { color: var(--al-folder); }
 .gallery-item__status { position: absolute; right: 6px; top: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; line-height: 17px; background: var(--al-warn-soft); color: var(--al-warn); border: 1px solid var(--al-warn-border); }
 /* Two lines at most, always that high: tiles of a row and of all rows are the same size. */
-.gallery-item__title { padding: 6px 10px 8px; overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; height: calc(2 * 1.5em + 14px); box-sizing: border-box; flex: none; }
+.gallery-item__title { padding: 6px 10px 0; margin-bottom: 8px; overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; height: calc(2 * 1.5em + 6px); box-sizing: border-box; flex: none; }
 .gallery-item--folder { flex-direction: row; align-items: center; min-height: 58px; }
 .gallery-item--folder .gallery-item__thumb--folder { width: auto; height: auto; padding-left: 38px; }
 .gallery-item--folder .gallery-item__title { flex: 1; padding: 12px 12px 12px 10px; font-weight: 500; }
