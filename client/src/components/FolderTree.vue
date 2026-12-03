@@ -37,7 +37,7 @@ async function fetchTree() {
   return [{ key: '0', title: 'Files', expanded: true, children: top }];
 }
 
-/** Activate the current folder, expanding its parents. */
+/** Activate the current folder, expanding its parents and itself. */
 async function activate(id) {
   if (!tree) {
     return;
@@ -47,6 +47,10 @@ async function activate(id) {
   }
   const node = tree.findKey(String(id));
   node?.setActive(true, { noEvents: true });
+  // The open folder shows its subfolders.
+  if (node?.children?.length) {
+    await node.setExpanded(true, { noAnimation: true });
+  }
   node?.scrollIntoView();
 }
 
