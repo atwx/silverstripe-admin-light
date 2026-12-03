@@ -450,11 +450,7 @@ textarea.al-input { resize: vertical; }
 .al-urlsegment { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .al-urlsegment__url { overflow-wrap: anywhere; }
 .al-urlsegment__segment { font-weight: 600; overflow-wrap: anywhere; }
-.al-urlsegment__toggle .al-icon-wrap { margin-right: 2px; }
-.al-urlsegment__urls { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 4px 0 0; padding: 8px 12px; background: var(--al-surface-2); border-radius: var(--al-radius); }
-.al-urlsegment__urls[hidden] { display: none; }
-.al-urlsegment__urls dt { color: var(--al-muted); }
-.al-urlsegment__urls dd { margin: 0; overflow-wrap: anywhere; }
+
 .al-urlsegment__prefix { color: var(--al-muted); }
 .al-urlsegment__input { flex: 1; min-width: 12rem; }
 
@@ -766,3 +762,11 @@ html[data-skin="modern"] {
 .wunderbaum i.wb-icon, .wunderbaum i.wb-expander { display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
 .wunderbaum i.wb-icon .al-icon, .wunderbaum i.wb-expander .al-icon { width: 16px; height: 16px; }
 .al-spin .al-icon { animation: al-spin 1s linear infinite; }
+
+/* "View page" menu of the page editor (Stage / Live). */
+.al-viewmenu { position: relative; }
+.al-viewmenu__toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; color: var(--al-link); cursor: pointer; }
+.al-viewmenu__toggle:hover { text-decoration: underline; }
+.al-viewmenu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 9rem; margin: 0; padding: 4px 0; list-style: none; background: var(--al-surface); border: 1px solid var(--al-border); border-radius: var(--al-radius); box-shadow: var(--al-shadow); }
+.al-viewmenu__list a { display: block; padding: 6px 14px; color: var(--al-text); text-decoration: none; }
+.al-viewmenu__list a:hover, .al-viewmenu__list a:focus-visible { background: var(--al-surface-2); }

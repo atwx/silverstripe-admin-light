@@ -7,6 +7,7 @@ import FieldNodes from './FieldNodes.vue';
 import HistoryViewer from './HistoryViewer.vue';
 import PreviewModeSwitch from './PreviewModeSwitch.vue';
 import ActionButton from './ActionButton.vue';
+import { icon } from '../icons.js';
 
 const props = defineProps({ id: { type: Number, required: true } });
 const emit = defineEmits(['saved', 'navigate']);
@@ -254,6 +255,17 @@ function onTabMenuOutside(event) {
   if (tabMenuOpen.value && !tabMenuEl.value?.contains(event.target)) {
     tabMenuOpen.value = false;
   }
+  if (viewOpen.value && !viewMenuEl.value?.contains(event.target)) {
+    viewOpen.value = false;
+  }
+}
+
+// "View page" menu: the page on the site as draft or published version.
+const viewOpen = ref(false);
+const viewMenuEl = ref(null);
+
+function stageLink(link, stage) {
+  return `${link}${link.includes('?') ? '&' : '?'}stage=${stage}`;
 }
 
 /** Keyboard model of the tab row (automatic activation). */
@@ -315,7 +327,16 @@ onBeforeUnmount(() => {
         <span v-for="flag in record.flags" :key="flag.key" class="al-badge" :class="'al-badge--' + flag.key" :title="flag.title">{{ flag.text }}</span>
         <!-- Before the Content/Settings tabs, so these sit right above the form in the focus order. -->
         <span class="al-editor__links">
-          <a class="al-link" :href="record.link" target="_blank" rel="noopener">View page</a>
+          <!-- The page on the site: draft (Stage) or published (Live), opened in a new tab. -->
+          <span ref="viewMenuEl" class="al-viewmenu" @keydown.esc="viewOpen = false">
+            <button type="button" class="al-link al-viewmenu__toggle" :aria-expanded="viewOpen" aria-controls="al-viewmenu-list" @click="viewOpen = !viewOpen">
+              View page<span class="al-icon-wrap" aria-hidden="true" v-html="icon('chevron-down')"></span>
+            </button>
+            <ul v-show="viewOpen" id="al-viewmenu-list" class="al-viewmenu__list">
+              <li><a :href="stageLink(record.link, 'Stage')" target="_blank" rel="noopener" @click="viewOpen = false">Stage</a></li>
+              <li v-if="record.isPublished"><a :href="stageLink(record.link, 'Live')" target="_blank" rel="noopener" @click="viewOpen = false">Live</a></li>
+            </ul>
+          </span>
           <!-- With take_over_admin the classic page editor is no longer reachable. -->
           <a v-if="!boot.takeover" class="al-link" :href="withLocale(record.classicLink)">Classic admin</a>
         </span>
