@@ -12,6 +12,7 @@ import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
 import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import listTree from 'lucide-static/icons/list-tree.svg?raw';
 import network from 'lucide-static/icons/network.svg?raw';
+import contact from 'lucide-static/icons/contact.svg?raw';
 import list from 'lucide-static/icons/list.svg?raw';
 import filter from 'lucide-static/icons/filter.svg?raw';
 import plus from 'lucide-static/icons/plus.svg?raw';
@@ -65,6 +66,7 @@ const SOURCES = {
   'chevron-right': chevronRight,
   'list-tree': listTree,
   'network': network,
+  'contact': contact,
   'list': list,
   'filter': filter,
   'plus': plus,
@@ -115,6 +117,7 @@ export const MENU_ICONS = {
   'font-icon-image': 'image',
   'font-icon-chart-line': 'chart-line',
   'font-icon-torsos-all': 'users',
+  'font-icon-torso': 'contact',
   'font-icon-box': 'archive',
   'font-icon-cog': 'settings',
   'font-icon-globe-1': 'globe',

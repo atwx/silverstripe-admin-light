@@ -770,3 +770,5 @@ html[data-skin="modern"] {
 .al-viewmenu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 9rem; margin: 0; padding: 4px 0; list-style: none; background: var(--al-surface); border: 1px solid var(--al-border); border-radius: var(--al-radius); box-shadow: var(--al-shadow); }
 .al-viewmenu__list a { display: block; padding: 6px 14px; color: var(--al-text); text-decoration: none; }
 .al-viewmenu__list a:hover, .al-viewmenu__list a:focus-visible { background: var(--al-surface-2); }
+/* Clicks go to the expander/icon element itself: Wunderbaum tells the click target by its class. */
+.wunderbaum i.wb-icon svg, .wunderbaum i.wb-expander svg { pointer-events: none; }
