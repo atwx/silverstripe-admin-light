@@ -11,6 +11,7 @@ import eye from 'lucide-static/icons/eye.svg?raw';
 import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
 import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import listTree from 'lucide-static/icons/list-tree.svg?raw';
+import network from 'lucide-static/icons/network.svg?raw';
 import list from 'lucide-static/icons/list.svg?raw';
 import filter from 'lucide-static/icons/filter.svg?raw';
 import plus from 'lucide-static/icons/plus.svg?raw';
@@ -63,6 +64,7 @@ const SOURCES = {
   'chevron-down': chevronDown,
   'chevron-right': chevronRight,
   'list-tree': listTree,
+  'network': network,
   'list': list,
   'filter': filter,
   'plus': plus,
@@ -109,7 +111,7 @@ const SOURCES = {
 
 // Silverstripe's menu_icon_class names → Lucide (sections of the main menu).
 export const MENU_ICONS = {
-  'font-icon-sitemap': 'list-tree',
+  'font-icon-sitemap': 'network',
   'font-icon-image': 'image',
   'font-icon-chart-line': 'chart-line',
   'font-icon-torsos-all': 'users',

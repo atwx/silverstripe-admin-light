@@ -254,7 +254,7 @@ onBeforeUnmount(() => {
         <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd"><span class="al-btn__icon" aria-hidden="true" v-html="icon('plus')"></span>Add new</button>
         <!-- "page-view-link" with data-view: the classic view switch (Behat steps click it). -->
         <div class="al-segments al-segments--small al-segments--icons al-view-switch" role="group" aria-label="View">
-          <button type="button" class="page-view-link" data-view="treeview" :aria-pressed="view === 'tree'" :class="{ 'is-active': view === 'tree' }" title="Tree" @click="setView('tree')"><span class="al-icon-wrap" aria-hidden="true" v-html="icon('list-tree')"></span><span class="al-visually-hidden">Tree</span></button>
+          <button type="button" class="page-view-link" data-view="treeview" :aria-pressed="view === 'tree'" :class="{ 'is-active': view === 'tree' }" title="Tree" @click="setView('tree')"><span class="al-icon-wrap" aria-hidden="true" v-html="icon('network')"></span><span class="al-visually-hidden">Tree</span></button>
           <button type="button" class="page-view-link" data-view="listview" :aria-pressed="view === 'list'" :class="{ 'is-active': view === 'list' }" title="List" @click="setView('list')"><span class="al-icon-wrap" aria-hidden="true" v-html="icon('list')"></span><span class="al-visually-hidden">List</span></button>
         </div>
         <span class="al-spacer"></span>
