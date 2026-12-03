@@ -157,6 +157,7 @@ onBeforeUnmount(() => {
           <a
             :href="withLocale(item.link)"
             class="al-nav__link"
+            :title="item.title"
             :class="{ 'is-active': item.segment === current && item.kind !== 'external' }"
             :aria-current="item.segment === current && item.kind !== 'external' ? 'page' : null"
             @click="go(item, $event)"
