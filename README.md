@@ -177,6 +177,45 @@ Atwx\AdminLight\Control\AdminLight:
     ParentID: { ParentType: subpage }
 ```
 
+## Page editor layout
+
+Silverstripe describes a page with two forms, each with its own tabs (`getCMSFields()`:
+"Main content", "Dependent pages", Fluent's "Localisation" …; `getSettingsFields()`:
+"Settings"), plus the history. The classic admin shows them in two rows. A **layout
+profile** (`Atwx\AdminLight\Layout\PageEditorLayout`, `_config/layout.yml`) maps them onto
+one row instead, by Silverstripe's form and tab names:
+
+```yaml
+Atwx\AdminLight\Layout\PageEditorLayout:
+  profile: mysite
+  profiles:
+    mysite:
+      extends: default
+      tabs:
+        dependent: { menu: false }          # back into the row
+        seo: { form: content, tab: SEO, menu: true }
+      moves:
+        content:
+          Metadata: { tab: Metadata, unwrap: true }   # a field (here a toggle) as a tab of its own
+      actions:
+        menu: [unpublish]                   # into "More options"
+        main: []                            # out of it
+        hidden: []
+```
+
+- `tabs`: key → `{form: content|settings|history, tab, title, menu}`; the order is the order
+  on screen, `menu: true` puts a tab into the row's "More tabs" menu (a chosen one joins the
+  row while it is shown), `null` removes an inherited entry.
+- Tabs a profile does not name are appended (`unknown: tabs|menu`), so tabs added by modules
+  or Silverstripe updates never vanish.
+- `moves` happen before the form is built; fields keep their names, so saving is unaffected.
+- The default profile: Content, Metadata, Settings in the row; Dependent pages, Localisation
+  and History in the menu. `profile: classic` keeps the classic two rows.
+
+Renamed tabs keep Silverstripe's title in `data-title`, tabs keep the classic IDs
+(`tab-Root_Main`), so the Behat layer finds them either way. Run the upstream features with
+`LAYOUT=classic` to check that a deviation comes from the layout only (tests/behat/README.md).
+
 ## Not covered yet
 
 In record forms: linking existing records to a relation (GridFieldAddExistingAutocompleter),
