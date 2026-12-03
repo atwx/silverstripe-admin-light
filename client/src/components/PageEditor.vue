@@ -264,8 +264,11 @@ function onTabMenuOutside(event) {
 const viewOpen = ref(false);
 const viewMenuEl = ref(null);
 
+/** The page link (it may carry ?stage=Stage already) for the given stage. */
 function stageLink(link, stage) {
-  return `${link}${link.includes('?') ? '&' : '?'}stage=${stage}`;
+  const url = new URL(link, window.location.origin);
+  url.searchParams.set('stage', stage);
+  return url.pathname + url.search + url.hash;
 }
 
 /** Keyboard model of the tab row (automatic activation). */
