@@ -154,6 +154,29 @@ class AdminLight extends Controller
         'LinkToFile' => ['RedirectionType' => 'File'],
     ];
 
+    /**
+     * Skin of the admin (html[data-skin], client/src/style.css): "classic" (close to
+     * the classic Silverstripe admin) or "modern". Another name works with extra_css
+     * that defines html[data-skin="<name>"].
+     */
+    private static string $skin = 'classic';
+
+    /**
+     * Design tokens to override, without the "--al-" prefix, e.g.
+     * { primary: '#7a2e8c', nav-width: '220px', font: 'Inter, sans-serif' }.
+     *
+     * @var array<string, string>
+     */
+    private static array $theme = [];
+
+    /**
+     * Stylesheets loaded after the admin's own: module resources
+     * ("vendor/module:client/admin.css") or URLs.
+     *
+     * @var list<string>
+     */
+    private static array $extra_css = [];
+
     private static array $allowed_actions = [
         'index',
         'apiTree',
@@ -344,7 +367,28 @@ class AdminLight extends Controller
             'ImportMap' => DBField::create_field('HTMLFragment', json_encode($importMap, $flags)),
             'Boot' => DBField::create_field('HTMLFragment', json_encode($boot, $flags)),
             'Stylesheet' => ModuleResourceLoader::resourceURL('atwx/silverstripe-admin-light:client/dist/admin-light.css'),
+            'Skin' => (string) static::config()->get('skin') ?: 'classic',
+            'ThemeStyle' => $this->themeStyle(),
+            'ExtraStylesheets' => ArrayList::create(array_map(
+                fn (string $css): ArrayData => ArrayData::create(['URL' => str_contains($css, ':') && !preg_match('#^(https?:)?//#', $css) ? ModuleResourceLoader::resourceURL($css) : $css]),
+                array_values(array_filter((array) static::config()->get('extra_css'), 'is_string'))
+            )),
         ]))->renderWith(static::class);
+    }
+
+    /**
+     * The theme overrides as inline custom properties of the html element.
+     */
+    protected function themeStyle(): string
+    {
+        $declarations = [];
+        foreach ((array) static::config()->get('theme') as $name => $value) {
+            // Token names only; values without characters that could end the declaration.
+            if (is_string($name) && preg_match('/^[a-z0-9-]+$/', $name) && is_scalar($value)) {
+                $declarations[] = '--al-' . $name . ': ' . str_replace([';', '{', '}', '<', '>', '"', '\\'], '', (string) $value);
+            }
+        }
+        return implode('; ', $declarations);
     }
 
     /**
