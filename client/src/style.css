@@ -819,4 +819,10 @@ html[data-skin="modern"] {
 /* Wunderbaum sets a fixed width on the title (inline style): let it fit its text,
    so the badges follow right after it. */
 .wunderbaum div.wb-row span.wb-node > span.wb-title { flex: 0 1 auto; width: auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wunderbaum .al-tree__badges { flex: none; margin-left: 8px; }
+/* Badges (status, locale) at the end of the row. */
+.wunderbaum .al-tree__badges { flex: none; margin-left: auto; padding-left: 8px; }
+
+/* Fluent's "translatable" marker comes first in a field's title: shown after the
+   text, with a small gap. */
+.al-label > span:has(> .font-icon-translatable), .al-group__title:has(> .font-icon-translatable) { display: inline-flex; align-items: center; }
+.al-label .font-icon-translatable, .al-group__title .font-icon-translatable { order: 1; margin-left: 6px; color: var(--al-subtle); font-size: .9em; }
