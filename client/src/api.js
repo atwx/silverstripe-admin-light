@@ -60,7 +60,8 @@ function url(path, params = {}) {
 let pending = 0;
 window.__ajaxStatus = () => (pending > 0 ? 'waiting' : 'no ajax');
 
-async function track(request) {
+/** Count a promise as pending work for the Behat steps (requests, module loads). */
+export async function track(request) {
   pending++;
   try {
     return await request;

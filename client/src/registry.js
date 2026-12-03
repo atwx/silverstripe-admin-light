@@ -1,5 +1,5 @@
 import { defineAsyncComponent, markRaw } from 'vue';
-import { boot } from './api.js';
+import { boot, track } from './api.js';
 import * as builtin from './fields/builtin.js';
 import SudoMode from './fields/SudoMode.vue';
 import HistoryViewerField from './fields/HistoryViewerField.vue';
@@ -20,7 +20,8 @@ const loaded = new Map();
 function runtime(url) {
   if (!loaded.has(url)) {
     loaded.set(url, markRaw(defineAsyncComponent({
-      loader: () => import(/* @vite-ignore */ url).then((module) => module.default),
+      // Tracked like a request: the field renders only after its module loaded.
+      loader: () => track(import(/* @vite-ignore */ url)).then((module) => module.default),
       errorComponent: builtin.LoadError,
       timeout: 15000,
     })));
