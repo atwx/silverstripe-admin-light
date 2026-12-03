@@ -180,3 +180,5 @@
 
 /* Status badges after a title in a cell (e.g. report tables) */
 .al-dt td .badge { margin-left: 0.4em; }
+/* Thumbnails in list columns (e.g. CMSThumbnail) at row height. */
+.al-dt__table td img { width: auto; height: auto; max-height: 48px; max-width: 96px; border-radius: var(--al-radius); vertical-align: middle; }
