@@ -216,6 +216,35 @@ Renamed tabs keep Silverstripe's title in `data-title`, tabs keep the classic ID
 (`tab-Root_Main`), so the Behat layer finds them either way. Run the upstream features with
 `LAYOUT=classic` to check that a deviation comes from the layout only (tests/behat/README.md).
 
+## Skins and theming
+
+All colours, fonts, radii and a few sizes are CSS custom properties (`--al-*`, list and
+defaults at the top of `client/src/style.css`). A **skin** sets them; the default
+`classic` is close to the classic Silverstripe admin (light menu, blue bar, green primary
+actions, Helvetica 13px), `modern` is the earlier admin-light look (dark menu, form card).
+
+```yaml
+Atwx\AdminLight\Control\AdminLight:
+  skin: classic                 # or modern, or your own name (see extra_css)
+  theme:                        # single tokens, without the "--al-" prefix
+    topbar-bg: '#3b1f5c'
+    primary: '#7a2e8c'
+    nav-width: 220px
+    font: 'Inter, sans-serif'
+  extra_css:                    # loaded after the admin's CSS
+    - 'app/client/admin-light.css'
+```
+
+Main tokens: `font`, `font-size`, `bg`, `surface`, `border`, `text`, `muted`, `link`,
+`accent` (focus, selection), `primary` (Save, Publish, Add new), `tab-active`,
+`topbar-bg/-text/-muted`, `nav-bg/-text/-hover/-active-bg/-active-text/-active-border`,
+`actions-bg`, `form-bg/-border/-radius/-padding`, `danger`, `warn`, `ok`, `radius`.
+Soft variants (`accent-soft`, `danger-soft` …) are mixed from these, so changing `accent`
+is enough. A custom skin is a `html[data-skin="name"] { --al-…: … }` block in `extra_css`.
+
+Keep the contrast of text and controls at WCAG AA (4.5:1 for text); the axe comparison of
+the Behat run (tests/behat/README.md) checks the default skin.
+
 ## Not covered yet
 
 In record forms: linking existing records to a relation (GridFieldAddExistingAutocompleter),
