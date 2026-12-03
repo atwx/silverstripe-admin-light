@@ -233,7 +233,11 @@ function hasErrors(nodes) {
   });
 }
 
+/** Error markers tell a form's tabs apart; a form with one tab needs none (as in the classic admin). */
 function tabHasErrors(tab) {
+  if (allTabs.value.filter((other) => other.form === tab.form).length < 2) {
+    return false;
+  }
   const node = tabNode(tab);
   return !!node && hasErrors(node.children);
 }
