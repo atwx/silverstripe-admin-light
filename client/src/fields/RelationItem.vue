@@ -13,7 +13,7 @@ const props = defineProps({
   sortable: { type: Boolean, default: false },
   open: { type: Boolean, default: false },
 });
-const emit = defineEmits(['toggle', 'move', 'remove', 'change']);
+const emit = defineEmits(['toggle', 'move', 'remove', 'change', 'grab']);
 
 // The row's values live in the item object of the parent list.
 const values = reactive(props.item);
@@ -29,6 +29,8 @@ const label = computed(() => {
 <template>
   <div class="al-rel__item" :class="{ 'is-open': open }" @input="emit('change')" @change="emit('change')">
     <div class="al-rel__head">
+      <!-- Drag handle (the list makes the row draggable while it is pressed). -->
+      <span v-if="sortable" class="al-rel__grip" aria-hidden="true" title="Drag to sort" @mousedown="emit('grab', true)" @mouseup="emit('grab', false)">⋮⋮</span>
       <button type="button" class="al-rel__title" :aria-expanded="open" @click="emit('toggle')">
         <span class="al-rel__num">{{ index + 1 }}.</span> {{ label }}
       </button>

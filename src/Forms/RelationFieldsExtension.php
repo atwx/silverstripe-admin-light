@@ -12,6 +12,8 @@ use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\Forms\Form;
 use SilverStripe\Forms\FormField;
 use SilverStripe\Forms\GridField\GridField;
+use SilverStripe\Assets\Image;
+use SilverStripe\Core\Config\Config;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\HasManyList;
 use SilverStripe\ORM\ManyManyList;
@@ -92,6 +94,17 @@ class RelationFieldsExtension extends Extension
             ];
         }
         $blank = $class::create();
+        $image = $this->imageRelation($class);
+        $layout = $this->listLayout($field, $image);
+        $thumbs = [];
+        if ($layout === 'grid' && $image) {
+            foreach ($sorted->limit(self::MAX_OPTIONS) as $item) {
+                $file = $item->$image();
+                if ($file instanceof Image && $file->exists()) {
+                    $thumbs[(int) $item->ID] = (string) (($file->getIsImage() ? $file->FitMax(320, 240) : null) ?: $file)->getURL();
+                }
+            }
+        }
         return [
             'id' => $field->ID(),
             'title' => $field->Title(),
@@ -103,11 +116,43 @@ class RelationFieldsExtension extends Extension
                 'relation' => 'has_many',
                 'itemName' => $blank->i18n_singular_name(),
                 'sortable' => (bool) $sort,
+                // "grid": tiles with the items' images (galleries), "list": rows.
+                'layout' => $layout,
+                'thumbs' => $thumbs,
                 'titles' => array_column($items, 'title', 'id'),
                 // One field schema for all items; values differ per item.
                 'fields' => $this->builder()->build($this->itemFields($blank, $list->getForeignKey(), $sort)),
             ],
         ];
+    }
+
+    /**
+     * The has_one image of an item class (the first one), for the grid layout.
+     */
+    private function imageRelation(string $class): ?string
+    {
+        foreach ((array) Config::inst()->get($class, 'has_one') as $name => $target) {
+            $target = is_array($target) ? ($target['class'] ?? null) : $target;
+            if (is_string($target) && is_a($target, Image::class, true)) {
+                return (string) $name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The layout of a has_many list: the owner's admin_light_list config
+     * ({relation: grid|list}), else tiles when the items have an image.
+     */
+    private function listLayout(GridField $field, ?string $image): string
+    {
+        $record = $field->getForm()?->getRecord();
+        $configured = $record ? (array) $record->config()->get('admin_light_list') : [];
+        $layout = $configured[$field->getName()] ?? null;
+        if ($layout === 'grid' || $layout === 'list') {
+            return $layout === 'grid' && !$image ? 'list' : $layout;
+        }
+        return $image ? 'grid' : 'list';
     }
 
     /**
