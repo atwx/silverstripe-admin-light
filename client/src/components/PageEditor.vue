@@ -241,7 +241,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             type="button"
             role="tab"
             class="nav-item"
-            aria-controls="Form_EditForm"
+            aria-controls="al-form-panel"
             :aria-selected="which === tab.name"
             :tabindex="which === tab.name ? 0 : -1"
             :class="{ 'is-active': which === tab.name, active: which === tab.name }"
@@ -254,11 +254,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <!-- ID of the classic form error message (Behat). -->
     <p v-if="error" :id="'Form_EditForm_error'" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-    <HistoryViewer v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
-    <form v-else-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
-      <FieldNodes :key="loadKey" :nodes="form.fields.value" />
-    </form>
-    <p v-else-if="loading" class="al-empty">Loading…</p>
+    <!-- The panel of the tabs above: it holds the form or the history, so the
+         tabs' aria-controls always points to an element that exists. -->
+    <div id="al-form-panel" class="al-editor__panel" role="tabpanel" :aria-labelledby="`al-form-tab-${which}`">
+      <HistoryViewer v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
+      <form v-else-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
+        <FieldNodes :key="loadKey" :nodes="form.fields.value" />
+      </form>
+      <p v-else-if="loading" class="al-empty">Loading…</p>
+    </div>
 
     <footer v-if="record && which !== 'history'" class="al-actions btn-toolbar">
       <button
