@@ -810,6 +810,6 @@ html[data-skin="modern"] {
 .al-add-page__icon { display: inline-flex; padding-top: 2px; color: var(--al-muted); }
 .al-add-page__icon .al-ico { width: 22px; height: 22px; font-size: 18px; }
 /* Long titles shorten, the badges after them (status, locale) stay whole. */
-.wunderbaum span.wb-node { display: flex; align-items: center; }
-.wunderbaum span.wb-node > span.wb-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wunderbaum div.wb-row span.wb-node { display: flex !important; align-items: center; }
+.wunderbaum div.wb-row span.wb-node > span.wb-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wunderbaum .al-tree__badges { flex: none; }
