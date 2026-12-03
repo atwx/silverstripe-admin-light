@@ -108,6 +108,8 @@ async function load() {
     apply(data);
     // Canonical path (e.g. "security" → "security/users"): keep the URL in sync.
     if (data.path && data.path !== props.path.replace(/\/edit$/, '') && props.path.split('/').length < 2) {
+      // The payload already is that path's form: no second request for it.
+      canonicalPath = data.path;
       navigate(data.path, { force: true, replace: true });
     }
   } catch (e) {
@@ -177,7 +179,15 @@ function go(path, event) {
 const defaultAction = computed(() => (payload.value?.actions || []).find((a) => a.primary && !a.disabled)?.name
   || (payload.value?.actions || []).find((a) => a.name === 'doSave')?.name);
 
-watch(() => [props.path, state.locale], load, { immediate: true });
+// Path the last load was redirected to (see load()), already loaded.
+let canonicalPath = null;
+watch(() => [props.path, state.locale], ([path], old) => {
+  const same = canonicalPath === path && old && old[1] === state.locale;
+  canonicalPath = null;
+  if (!same) {
+    load();
+  }
+}, { immediate: true });
 
 // Dropdowns that open another list on change (the archive's content type):
 // only a choice that differs from the loaded value navigates.
