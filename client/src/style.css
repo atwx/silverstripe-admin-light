@@ -759,7 +759,7 @@ html[data-skin="modern"] {
 .al-segments--icons button { display: inline-flex; align-items: center; padding: 5px 9px; font-size: 16px; }
 .al-btn.is-active { background: var(--al-accent-soft); border-color: var(--al-accent); }
 /* Tree icons are Lucide SVGs (icons.js); no glyphs of the Silverstripe icon font. */
-.wunderbaum .wb-icon::before, .wunderbaum .wb-expander::before { content: none !important; }
+.wunderbaum .wb-icon.al-ico--svg::before, .wunderbaum .wb-icon.al-ico--css::before, .wunderbaum .wb-expander::before { content: none !important; }
 .wunderbaum i.wb-icon, .wunderbaum i.wb-expander { display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
 .wunderbaum i.wb-icon .al-icon, .wunderbaum i.wb-expander .al-icon { width: 16px; height: 16px; }
 .al-spin .al-icon { animation: al-spin 1s linear infinite; }
@@ -794,3 +794,14 @@ html[data-skin="modern"] {
 .wunderbaum i.wb-checkbox.al-tree-check { position: relative; display: inline-flex !important; width: 22px; min-width: 22px; height: 100%; }
 .wunderbaum i.wb-checkbox.al-tree-check::before { display: block; flex: none; }
 .wunderbaum i.wb-checkbox.al-tree-check::after { top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); }
+
+/* Icons from classes (icons.js classIcon()): Lucide SVG, a glyph of Silverstripe's
+   icon font, or the background image of an icon module (e.g. sp-icon-…). */
+.al-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.15em; height: 1.15em; font-style: normal; line-height: 1; vertical-align: middle; }
+.al-ico--svg::before, .al-ico--css::before { content: none !important; }
+.al-ico.al-ico--css { background-size: contain !important; background-repeat: no-repeat !important; background-position: center !important; }
+.al-nav__icon .al-ico { width: 20px; height: 20px; font-size: 18px; }
+.wunderbaum i.wb-icon.al-ico { width: 18px; height: 18px; font-size: 15px; }
+.al-block__icon .al-ico, .al-area__typeicon .al-ico { width: 20px; height: 20px; font-size: 18px; }
+.al-add-page__icon { display: inline-flex; padding-top: 2px; color: var(--al-muted); }
+.al-add-page__icon .al-ico { width: 22px; height: 22px; font-size: 18px; }

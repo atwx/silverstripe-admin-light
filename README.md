@@ -233,7 +233,15 @@ Atwx\AdminLight\Control\AdminLight:
     font: 'Inter, sans-serif'
   extra_css:                    # loaded after the admin's CSS
     - 'app/client/admin-light.css'
+  include_leftandmain_css: true # also LeftAndMain.extra_requirements_css (default)
 ```
+
+Icons given as classes (page types' `cms_icon_class`, sections' `menu_icon_class`, blocks'
+`icon`) show as Lucide icons where admin-light has a counterpart, as glyphs of the
+Silverstripe icon font for other `font-icon-…` classes, and as an empty element for any
+other class, so icon modules work through their CSS (e.g.
+`stevenpaw/stevens-silverstripe-icons`, whose stylesheet comes in through
+`LeftAndMain.extra_requirements_css`).
 
 Main tokens: `font`, `font-size`, `bg`, `surface`, `border`, `text`, `muted`, `link`,
 `accent` (focus, selection), `primary` (Save, Publish, Add new), `tab-active`,

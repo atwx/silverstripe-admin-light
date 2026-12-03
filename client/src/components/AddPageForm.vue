@@ -2,6 +2,7 @@
 import { computed, onMounted, provide, reactive, ref, watch } from 'vue';
 import { get, post, showToast } from '../api.js';
 import FieldHolder from './FieldHolder.vue';
+import { classIcon } from '../icons.js';
 
 /**
  * "Add new" page: where (top level or under a page) and which page type,
@@ -119,6 +120,7 @@ onMounted(() => load(props.parentId));
         <div v-for="type in types" :key="type.value" class="radio al-add-page__type" :class="{ selected: recordType === type.value, disabled: type.disabled }">
           <input :id="optionId(type.value)" v-model="recordType" type="radio" name="RecordType" :value="type.value" :disabled="type.disabled">
           <!-- Title and description from the server (CMSMainAddForm markup). -->
+          <span class="al-add-page__icon" aria-hidden="true" v-html="classIcon(type.icon, { tag: 'span' })"></span>
           <label :for="optionId(type.value)" v-html="type.title"></label>
         </div>
       </fieldset>

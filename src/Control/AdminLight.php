@@ -177,6 +177,12 @@ class AdminLight extends Controller
      */
     private static array $extra_css = [];
 
+    /**
+     * Also load the stylesheets other modules add to the classic admin
+     * (LeftAndMain.extra_requirements_css), e.g. icon sets.
+     */
+    private static bool $include_leftandmain_css = true;
+
     private static array $allowed_actions = [
         'index',
         'apiTree',
@@ -371,9 +377,36 @@ class AdminLight extends Controller
             'ThemeStyle' => $this->themeStyle(),
             'ExtraStylesheets' => ArrayList::create(array_map(
                 fn (string $css): ArrayData => ArrayData::create(['URL' => str_contains($css, ':') && !preg_match('#^(https?:)?//#', $css) ? ModuleResourceLoader::resourceURL($css) : $css]),
-                array_values(array_filter((array) static::config()->get('extra_css'), 'is_string'))
+                $this->extraStylesheets()
             )),
         ]))->renderWith(static::class);
+    }
+
+    /**
+     * Stylesheets after the admin's own: those modules add to the classic admin
+     * (LeftAndMain.extra_requirements_css, e.g. icon sets for page types and
+     * blocks), unless include_leftandmain_css is off, then AdminLight.extra_css.
+     *
+     * @return list<string>
+     */
+    protected function extraStylesheets(): array
+    {
+        $sheets = [];
+        if (static::config()->get('include_leftandmain_css')) {
+            foreach ((array) Config::inst()->get(LeftAndMain::class, 'extra_requirements_css') as $key => $value) {
+                // A list of paths, or path => options (media …).
+                $path = is_string($key) ? $key : $value;
+                if (is_string($path) && $path !== '') {
+                    $sheets[] = $path;
+                }
+            }
+        }
+        foreach ((array) static::config()->get('extra_css') as $path) {
+            if (is_string($path) && $path !== '') {
+                $sheets[] = $path;
+            }
+        }
+        return array_values(array_unique($sheets));
     }
 
     /**
@@ -1064,6 +1097,8 @@ class AdminLight extends Controller
                 'value' => $class,
                 'title' => (string) $title,
                 'name' => singleton($class)->i18n_singular_name(),
+                // The type's icon classes (cms_icon_class), as in the tree.
+                'icon' => (string) $cms->getRecordIconCssClass($class),
                 'disabled' => in_array($class, $disallowed, true),
             ];
         }

@@ -18,7 +18,7 @@ export { default as FieldHolder } from './components/FieldHolder.vue';
 export { default as PagePicker } from './components/PagePicker.vue';
 export { default as Modal } from './components/Modal.vue';
 export { default as AlIcon } from './components/AlIcon.vue';
-export { icon } from './icons.js';
+export { icon, classIcon } from './icons.js';
 // The Files section as a picker (mode="select"), e.g. for upload fields.
 export { default as FileBrowser } from './sections/FilesSection.vue';
 

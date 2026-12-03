@@ -8,7 +8,7 @@ import ReportSection from './sections/ReportSection.vue';
 import FilesSection from './sections/FilesSection.vue';
 import LoginDialog from './components/LoginDialog.vue';
 import AlIcon from './components/AlIcon.vue';
-import { icon, MENU_ICONS } from './icons.js';
+import { classIcon, MENU_ICONS } from './icons.js';
 
 const section = ref(null);
 // Path below the admin base, e.g. "security/users/EditForm/field/users/item/3".
@@ -149,8 +149,8 @@ onBeforeUnmount(() => {
             :aria-current="item.segment === current && item.kind !== 'external' ? 'page' : null"
             @click="go(item, $event)"
           >
-            <img v-if="item.iconUrl && !MENU_ICONS[item.icon]" class="al-nav__icon al-nav__icon--image" :src="item.iconUrl" alt="">
-            <span v-else class="al-nav__icon" aria-hidden="true" v-html="icon(MENU_ICONS[item.icon] || 'layout-grid')"></span>
+            <img v-if="item.iconUrl && !item.icon" class="al-nav__icon al-nav__icon--image" :src="item.iconUrl" alt="">
+            <span v-else class="al-nav__icon" aria-hidden="true" v-html="classIcon(item.icon, { map: MENU_ICONS, fallback: 'layout-grid', tag: 'span' })"></span>
             <span class="al-nav__title">{{ item.title }}</span>
           </a>
         </li>

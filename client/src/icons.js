@@ -153,15 +153,41 @@ export const PAGE_ICONS = {
 };
 
 /**
- * A tree node icon as HTML for Wunderbaum: the Lucide icon of the page type,
- * keeping the classes (record-icon, font-icon-…) the server sent.
+ * An icon given by CSS classes (a page type's cms_icon_class, a section's
+ * menu_icon_class, a block's icon), as HTML:
+ * - a class with a Lucide counterpart in `map`: that SVG;
+ * - another class of Silverstripe's icon font (font-icon-…): its glyph;
+ * - any other class (icon modules, e.g. stevenpaw/stevens-silverstripe-icons with
+ *   sp-icon-…): an empty element, so the module's CSS (a background image) shows;
+ * - no class: the Lucide `fallback`.
+ * The server's classes are kept on the element. `base` adds classes of the
+ * caller (e.g. Wunderbaum's wb-icon).
+ */
+export function classIcon(classes, { map = PAGE_ICONS, fallback = 'file', base = '', tag = 'i' } = {}) {
+  const list = typeof classes === 'string' ? classes.split(/\s+/).filter(Boolean) : [];
+  const own = list.join(' ');
+  const mapped = list.find((name) => name in map);
+  const attrs = (extra) => `class="${[base, 'al-ico', extra, own].filter(Boolean).join(' ')}" aria-hidden="true"`;
+  if (mapped) {
+    return `<${tag} ${attrs('al-ico--svg')}>${icon(map[mapped])}</${tag}>`;
+  }
+  if (list.some((name) => name.startsWith('font-icon-'))) {
+    return `<${tag} ${attrs('al-ico--font')}></${tag}>`;
+  }
+  if (list.some((name) => !['record-icon', 'jstree-pageicon'].includes(name))) {
+    return `<${tag} ${attrs('al-ico--css')}></${tag}>`;
+  }
+  return `<${tag} ${attrs('al-ico--svg')}>${icon(fallback)}</${tag}>`;
+}
+
+/**
+ * A tree node icon as HTML for Wunderbaum (see classIcon()).
  */
 export function treeIcon(classes) {
-  if (typeof classes !== 'string' || classes.startsWith('<')) {
+  if (typeof classes === 'string' && classes.startsWith('<')) {
     return classes;
   }
-  const type = classes.split(/\s+/).find((name) => name in PAGE_ICONS);
-  return `<i class="wb-icon ${classes}">${icon(PAGE_ICONS[type] || 'file')}</i>`;
+  return classIcon(classes, { base: 'wb-icon' });
 }
 
 const cache = {};

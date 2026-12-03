@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { FieldNodes, get, post, provideFormState, resolveField, state, useFormState } from 'admin-light';
+import { FieldNodes, classIcon, get, post, provideFormState, resolveField, state, useFormState } from 'admin-light';
 
 /*
  * One Elemental block: header with type, title, state and actions; the
@@ -169,7 +169,7 @@ onBeforeUnmount(() => unregister?.());
         aria-hidden="true"
         @dragstart="emit('dragstart-handle', $event)"
       ></span>
-      <span class="al-block__icon" :class="element.icon" aria-hidden="true"></span>
+      <span class="al-block__icon" aria-hidden="true" v-html="classIcon(element.icon, { map: {}, fallback: 'layout-dashboard', tag: 'span' })"></span>
       <button type="button" class="al-block__title" :aria-expanded="expanded" @click="toggle">
         <strong>{{ element.type }}</strong>
         <span v-if="element.title && !inlineName" class="al-block__name">{{ element.title }}</span>

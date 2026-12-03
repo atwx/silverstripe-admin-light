@@ -1,6 +1,6 @@
 <script setup>
 import { inject, onMounted, ref, watch } from 'vue';
-import { draftChanged, get, post, state } from 'admin-light';
+import { classIcon, draftChanged, get, post, state } from 'admin-light';
 import ElementBlock from './ElementBlock.vue';
 
 const props = defineProps({
@@ -126,7 +126,7 @@ onMounted(load);
         <button type="button" class="al-area__add" :aria-expanded="menuAt === index" :title="'Add block here'" @click="menuAt = menuAt === index ? null : index">+</button>
         <div v-if="menuAt === index" class="al-area__menu" role="menu">
           <button v-for="type in types" :key="type.class" type="button" role="menuitem" @click="add(type, index)">
-            <span :class="type.icon" aria-hidden="true"></span>{{ type.title }}
+            <span class="al-area__typeicon" aria-hidden="true" v-html="classIcon(type.icon, { map: {}, fallback: 'layout-dashboard', tag: 'span' })"></span>{{ type.title }}
           </button>
         </div>
       </div>
@@ -147,7 +147,7 @@ onMounted(load);
       <button type="button" class="al-btn al-btn--small" :aria-expanded="menuAt === elements.length" @click="menuAt = menuAt === elements.length ? null : elements.length">+ Add block</button>
       <div v-if="menuAt === elements.length" class="al-area__menu" role="menu">
         <button v-for="type in types" :key="type.class" type="button" role="menuitem" @click="add(type, elements.length)">
-          <span :class="type.icon" aria-hidden="true"></span>{{ type.title }}
+          <span class="al-area__typeicon" aria-hidden="true" v-html="classIcon(type.icon, { map: {}, fallback: 'layout-dashboard', tag: 'span' })"></span>{{ type.title }}
         </button>
       </div>
     </div>
