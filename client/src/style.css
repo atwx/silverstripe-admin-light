@@ -545,7 +545,7 @@ textarea.al-input { resize: vertical; }
 a.al-btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
 
 /* Files (AssetAdmin) */
-.al-files { display: flex; min-height: 100%; align-items: stretch; }
+.al-files { display: flex; min-height: 100%; align-items: stretch; flex: 1 0 auto; }
 .al-files__main { flex: 1 1 auto; min-width: 0; padding: 20px 28px 28px; display: flex; flex-direction: column; }
 .al-files__header { margin-bottom: 12px; }
 .al-files__header .al-breadcrumbs ol:empty { display: none; }
