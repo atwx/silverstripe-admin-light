@@ -14,6 +14,7 @@ use SilverStripe\Model\List\ArrayList;
 use SilverStripe\Admin\CMSBatchAction;
 use SilverStripe\Core\Environment;
 use Atwx\AdminLight\Forms\SchemaBuilder;
+use Atwx\AdminLight\Layout\PageEditorLayout;
 use SilverStripe\Admin\AdminRootController;
 use SilverStripe\Admin\CMSMenu;
 use SilverStripe\Admin\LeftAndMain;
@@ -1398,10 +1399,41 @@ class AdminLight extends Controller
 
     protected function buildForm(SiteTree $record, string $which): Form
     {
-        $fields = $which === 'settings' ? $record->getSettingsFields() : $record->getCMSFields();
-        $form = $this->dataForm($record, $fields, 'EditForm');
+        $form = $this->dataForm($record, $this->pageFields($record, $which), 'EditForm');
         $this->extend('updateEditForm', $form, $record, $which);
         return $form;
+    }
+
+    /**
+     * The fields of a page form ("content" or "settings"), arranged by the layout profile.
+     */
+    protected function pageFields(SiteTree $record, string $which): FieldList
+    {
+        $fields = $which === 'settings' ? $record->getSettingsFields() : $record->getCMSFields();
+        PageEditorLayout::singleton()->applyMoves($fields, $which);
+        return $fields;
+    }
+
+    /**
+     * The page editor's tab row (null: the classic structure). Needs the root
+     * tabs of both forms; the one not shown is built for its tab names only.
+     *
+     * @return array{tabs: list<array<string, mixed>>}|null
+     */
+    protected function pageLayout(SiteTree $record, Form $form, string $which): ?array
+    {
+        $layout = PageEditorLayout::singleton();
+        if ($layout->isClassic()) {
+            return null;
+        }
+        $other = $which === 'settings' ? 'content' : 'settings';
+        $formTabs = [
+            $which => $layout->rootTabs($form->Fields()),
+            $other => $layout->rootTabs($this->pageFields($record, $other)),
+        ];
+        // Content first: unknown tabs are appended in this order.
+        ksort($formTabs);
+        return ['tabs' => $layout->tabs($formTabs, $record->hasExtension(Versioned::class))];
     }
 
     /**
@@ -1832,9 +1864,10 @@ class AdminLight extends Controller
             ],
             'form' => $which,
             // The page's own CMS actions (save, publish, More options …).
-            'actions' => $this->actionsOf($cmsActions = $record->getCMSActions()),
+            'actions' => PageEditorLayout::singleton()->placeActions($this->actionsOf($cmsActions = $record->getCMSActions())),
             'moreInfo' => $this->moreOptionsInfo($cmsActions),
             'fields' => $this->schema($form),
+            'layout' => $this->pageLayout($record, $form, $which),
             'node' => $nodes[0] ?? null,
         ];
     }

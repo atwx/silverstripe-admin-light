@@ -435,6 +435,21 @@ textarea.al-input { resize: vertical; }
 .history-viewer ins { background: #ecfdf3; color: var(--al-ok); }
 .al-btn--icon { padding: 4px 6px; line-height: 0; }
 .al-editor__switch .al-segments { flex-wrap: wrap; max-width: 100%; }
+/* The page editor's single tab row (layout profile with structure "tabs"). */
+.al-segments__tabs { display: contents; }
+.al-segments--row { display: flex; align-items: flex-end; width: 100%; overflow: visible; border: 0; border-bottom: 1px solid var(--al-border); border-radius: 0; }
+.al-segments--row .al-segments__tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+.al-segments--row button[role=tab] { padding: 10px 12px; background: none; color: var(--al-muted); border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.al-segments--row button[role=tab] + button[role=tab] { border-left: 0; }
+.al-segments--row button[role=tab]:hover { color: var(--al-text); }
+.al-segments--row button[role=tab].is-active { background: none; color: var(--al-accent); border-bottom-color: var(--al-accent); font-weight: 500; }
+.al-tabmenu { position: relative; margin-left: auto; }
+.al-segments .al-tabmenu__toggle { padding: 6px 12px; margin-bottom: 4px; border: 1px solid transparent; border-radius: var(--al-radius); background: none; color: var(--al-muted); font-size: 18px; line-height: 1; }
+.al-segments .al-tabmenu__toggle:hover, .al-segments .al-tabmenu__toggle[aria-expanded=true] { color: var(--al-text); border-color: var(--al-border); }
+.al-tabmenu__list { position: absolute; top: calc(100% + 2px); right: 0; z-index: 30; min-width: 12rem; margin: 0; padding: 4px 0; list-style: none; background: var(--al-surface); border: 1px solid var(--al-border); border-radius: var(--al-radius); box-shadow: 0 4px 16px rgb(0 0 0 / 12%); }
+.al-segments .al-tabmenu__item { display: block; width: 100%; padding: 6px 14px; border: 0; background: none; text-align: left; color: var(--al-text); }
+.al-segments .al-tabmenu__item:hover, .al-segments .al-tabmenu__item:focus-visible { background: var(--al-surface-2); }
+.al-segments .al-tabmenu__item[aria-current=true] { font-weight: 600; }
 
 /* Reports */
 .al-report__filters { border: 1px solid var(--al-border); border-radius: var(--al-radius); padding: 12px 16px; margin-bottom: 16px; background: var(--al-surface); }

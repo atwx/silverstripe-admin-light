@@ -14,6 +14,10 @@ const headerTabs = inject('headerTabs', null);
 // "nav-link": tab buttons inside .nav-item wrappers (markup of the classic React forms).
 const tabMarkup = inject('tabMarkup', 'default');
 
+// The page editor's tab row shows the root tab set's tabs (layout profile).
+const rootTabsInRow = inject('rootTabsInRow', null);
+const inRow = (node, depth) => depth === 0 && !!rootTabsInRow?.value;
+
 // Field errors of the form: tabs with an invalid field get a marker.
 const form = inject('form', null);
 
@@ -82,7 +86,7 @@ async function onTabKeydown(event, set) {
       <Teleport defer :to="headerTabs || 'body'" :disabled="!headerTabs || depth > 0">
       <!-- "ui-tabs-nav": class of the classic tab bars (Behat steps click tabs in it). -->
       <div
-        v-if="node.tabs.length > 1"
+        v-if="node.tabs.length > 1 && !inRow(node, depth)"
         class="al-tabs ui-tabs-nav nav-tabs"
         :class="depth === 0 && headerTabs ? 'cms-tabset-nav-primary' : 'panel'"
         role="tablist"
@@ -141,8 +145,8 @@ async function onTabKeydown(event, set) {
         :id="tab.id || null"
         :key="tab.name"
         class="al-tabpanel"
-        :role="node.tabs.length > 1 ? 'tabpanel' : null"
-        :aria-labelledby="tab.id && node.tabs.length > 1 ? `tab-${tab.id}` : null"
+        :role="node.tabs.length > 1 && !inRow(node, depth) ? 'tabpanel' : null"
+        :aria-labelledby="tab.id && node.tabs.length > 1 && !inRow(node, depth) ? `tab-${tab.id}` : null"
         @al-reveal="activeTabs[node.name] = tab.name"
       >
         <FieldNodes :nodes="tab.children" :depth="depth + 1" />

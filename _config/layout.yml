@@ -1,0 +1,41 @@
+---
+Name: adminlight-layout
+---
+# Layout of the page editor, see Atwx\AdminLight\Layout\PageEditorLayout.
+# A project picks a profile or adds its own, e.g.:
+#
+#   Atwx\AdminLight\Layout\PageEditorLayout:
+#     profile: mysite
+#     profiles:
+#       mysite:
+#         extends: default
+#         tabs:
+#           dependent: { menu: false }
+#         actions:
+#           menu: [unpublish]
+Atwx\AdminLight\Layout\PageEditorLayout:
+  profile: default
+  profiles:
+    default:
+      structure: tabs
+      # One row; the order here is the order on screen.
+      tabs:
+        content: { form: content, tab: Main, title: Content }
+        metadata: { form: content, tab: Metadata }
+        settings: { form: settings, tab: Settings }
+        dependent: { form: content, tab: Dependent, menu: true }
+        localisation: { form: content, tab: Locales, menu: true }
+        history: { form: history, title: History, menu: true }
+      # The metadata toggle of the content tab becomes a tab of its own.
+      moves:
+        content:
+          Metadata: { tab: Metadata, unwrap: true }
+      # Tabs not named above (added by modules or by Silverstripe updates).
+      unknown: tabs
+      actions:
+        main: []
+        menu: []
+        hidden: []
+    # The classic structure: Content/Settings/History above the form's own tabs.
+    classic:
+      structure: classic

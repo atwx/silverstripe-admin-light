@@ -93,9 +93,11 @@ export function useFormState() {
 }
 
 /** Make a form state available to <FieldNodes>/<FieldHolder> below. */
-export function provideFormState(state, activeTabs = reactive({})) {
+export function provideFormState(state, activeTabs = reactive({}), rootTabsInRow = null) {
   provide('form', { values: state.values, errors: state.errors });
   provide('activeTabs', activeTabs);
+  // Set by the page editor when its tab row shows the root tabs; nested forms (blocks) reset it.
+  provide('rootTabsInRow', rootTabsInRow);
   provide('openToggles', reactive({}));
 }
 

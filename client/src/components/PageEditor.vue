@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { boot, draftChanged, get, post, pageLink, showToast, state, withLocale } from '../api.js';
 import { createSubforms, provideFormState, useFormState } from '../form-state.js';
 import UnsavedNotice from './UnsavedNotice.vue';
@@ -25,7 +25,13 @@ const savedAt = ref(0);
 const loadKey = ref(0);
 
 const record = computed(() => payload.value?.record || null);
-provideFormState(form);
+// Active tab per tab set of the form; the tab row sets the root tab set's entry.
+const activeTabs = reactive({});
+// The tab row of the layout profile (PageEditorLayout); null keeps the classic structure.
+// Kept while the history is shown (it has no payload of its own).
+const layoutTabs = ref(null);
+// With a tab row the form's root tab set has no tab bar of its own.
+provideFormState(form, activeTabs, computed(() => !!layoutTabs.value));
 provide('record', record);
 provide('subforms', subforms);
 provide('savedAt', savedAt);
@@ -35,6 +41,7 @@ defineExpose({ dirty });
 
 function apply(data) {
   payload.value = data;
+  layoutTabs.value = data.layout?.tabs || null;
   state.previewUrl = data.record?.previewLink || null;
   form.apply(data);
   error.value = form.generalError.value;
@@ -137,18 +144,24 @@ async function submit(action) {
   }
 }
 
-function switchForm(name) {
+/** Shows another form (or the history), optionally at one of its root tabs. False when cancelled. */
+function switchForm(name, tab = null) {
   if (name === which.value) {
-    return;
+    return true;
   }
   if (dirty.value && !window.confirm('Discard unsaved changes?')) {
-    return;
+    return false;
   }
   which.value = name;
   // The history loads its own data.
   if (name !== 'history') {
+    if (tab) {
+      // Both forms' root tab sets are called "Root".
+      activeTabs[rootSet.value?.name || 'Root'] = tab;
+    }
     load();
   }
+  return true;
 }
 
 /**
@@ -164,32 +177,102 @@ async function onReverted() {
   }
 }
 
-const FORM_TABS = [
-  { name: 'content', title: 'Content' },
-  { name: 'settings', title: 'Settings' },
-  { name: 'history', title: 'History' },
+// The classic structure (layout profile "classic"): this switch above the form's own tabs.
+const CLASSIC_TABS = [
+  { key: 'content', title: 'Content', form: 'content', tab: null, menu: false },
+  { key: 'settings', title: 'Settings', form: 'settings', tab: null, menu: false },
+  { key: 'history', title: 'History', form: 'history', tab: null, menu: false },
 ];
 
-/** Keyboard model of the Content/Settings tabs (automatic activation). */
+const allTabs = computed(() => layoutTabs.value || CLASSIC_TABS);
+
+const rootSet = computed(() => {
+  const first = payload.value?.fields?.[0];
+  return first?.kind === 'tabset' ? first : null;
+});
+
+/** The tab of the row that is shown: the form, and in it the root tab set's active tab. */
+const activeKey = computed(() => {
+  if (!layoutTabs.value || which.value === 'history') {
+    return allTabs.value.find((tab) => tab.form === which.value)?.key;
+  }
+  const set = rootSet.value;
+  const name = set && set.tabs.some((tab) => tab.name === activeTabs[set.name]) ? activeTabs[set.name] : set?.tabs[0]?.name;
+  const tabs = allTabs.value.filter((tab) => tab.form === which.value);
+  return (tabs.find((tab) => tab.tab === name) || tabs[0])?.key;
+});
+
+// Menu tabs sit in the row while they are shown.
+const rowTabs = computed(() => allTabs.value.filter((tab) => !tab.menu || tab.key === activeKey.value));
+const menuTabs = computed(() => allTabs.value.filter((tab) => tab.menu));
+const tabMenuOpen = ref(false);
+const tabMenuEl = ref(null);
+
+function tabNode(tab) {
+  return tab.form === which.value ? rootSet.value?.tabs.find((node) => node.name === tab.tab) : null;
+}
+
+function hasErrors(nodes) {
+  return (nodes || []).some((node) => {
+    if (node.tabs) {
+      return node.tabs.some((tab) => hasErrors(tab.children));
+    }
+    if (node.children) {
+      return hasErrors(node.children);
+    }
+    return !!(node.name && form.errors[node.name]);
+  });
+}
+
+function tabHasErrors(tab) {
+  const node = tabNode(tab);
+  return !!node && hasErrors(node.children);
+}
+
+/** Shows a tab of the row: another form loads, a tab of the shown form just switches. */
+function selectTab(tab) {
+  tabMenuOpen.value = false;
+  if (tab.form !== which.value && !switchForm(tab.form, tab.tab)) {
+    return;
+  }
+  if (tab.tab && rootSet.value && tab.form === which.value) {
+    activeTabs[rootSet.value.name] = tab.tab;
+  }
+}
+
+async function selectFromMenu(tab) {
+  selectTab(tab);
+  await nextTick();
+  document.getElementById(`al-form-tab-${tab.key}`)?.focus();
+}
+
+function onTabMenuOutside(event) {
+  if (tabMenuOpen.value && !tabMenuEl.value?.contains(event.target)) {
+    tabMenuOpen.value = false;
+  }
+}
+
+/** Keyboard model of the tab row (automatic activation). */
 async function onFormTabKeydown(event) {
   const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' };
   if (!(event.key in keys)) {
     return;
   }
   event.preventDefault();
-  const index = FORM_TABS.findIndex((tab) => tab.name === which.value);
+  const tabs = rowTabs.value;
+  const index = tabs.findIndex((tab) => tab.key === activeKey.value);
   const move = keys[event.key];
   let next;
   if (move === 'first') {
     next = 0;
   } else if (move === 'last') {
-    next = FORM_TABS.length - 1;
+    next = tabs.length - 1;
   } else {
-    next = (index + move + FORM_TABS.length) % FORM_TABS.length;
+    next = (index + move + tabs.length) % tabs.length;
   }
-  switchForm(FORM_TABS[next].name);
+  selectTab(tabs[next]);
   await nextTick();
-  document.getElementById(`al-form-tab-${which.value}`)?.focus();
+  document.getElementById(`al-form-tab-${activeKey.value}`)?.focus();
 }
 
 function onKey(event) {
@@ -205,8 +288,12 @@ watch(() => [props.id, state.locale], load);
 onMounted(() => {
   load();
   window.addEventListener('keydown', onKey);
+  document.addEventListener('click', onTabMenuOutside);
 });
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey);
+  document.removeEventListener('click', onTabMenuOutside);
+});
 </script>
 
 <template>
@@ -233,20 +320,52 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <!-- "cms-content-header-tabs": the classic Content/Settings switch (Behat). -->
         <!-- ARIA tabs: arrow keys, Home and End switch; only the active one is in the tab order.
              "cms-tabset-nav-primary"/"nav-item": classes of the classic primary tabs (Behat). -->
-        <div class="al-segments cms-content-header-tabs cms-tabset-nav-primary" role="tablist" aria-label="Page editor" @keydown="onFormTabKeydown">
-          <button
-            v-for="tab in FORM_TABS"
-            :key="tab.name"
-            :id="`al-form-tab-${tab.name}`"
-            type="button"
-            role="tab"
-            class="nav-item"
-            aria-controls="al-form-panel"
-            :aria-selected="which === tab.name"
-            :tabindex="which === tab.name ? 0 : -1"
-            :class="{ 'is-active': which === tab.name, active: which === tab.name }"
-            @click="switchForm(tab.name)"
-          >{{ tab.title }}</button>
+        <div class="al-segments cms-content-header-tabs cms-tabset-nav-primary" :class="{ 'al-segments--row': layoutTabs }">
+          <div class="al-segments__tabs" role="tablist" aria-label="Page editor" @keydown="onFormTabKeydown">
+            <!-- data-title: Silverstripe's own title of a renamed tab (the Behat layer finds it by either). -->
+            <button
+              v-for="tab in rowTabs"
+              :key="tab.key"
+              :id="`al-form-tab-${tab.key}`"
+              type="button"
+              role="tab"
+              class="nav-item"
+              :data-title="tab.sourceTitle || null"
+              aria-controls="al-form-panel"
+              :aria-selected="activeKey === tab.key"
+              :tabindex="activeKey === tab.key ? 0 : -1"
+              :class="{ 'is-active': activeKey === tab.key, active: activeKey === tab.key, 'is-menu-tab': tab.menu }"
+              @click="selectTab(tab)"
+            >
+              {{ tab.title }}
+              <template v-if="tabHasErrors(tab)">
+                <span class="al-tab__error" aria-hidden="true">!</span>
+                <span class="al-visually-hidden"> (contains errors)</span>
+              </template>
+            </button>
+          </div>
+          <!-- The tabs the profile puts into a menu (history, dependent pages …); outside the
+               tablist, which may only hold tabs. A chosen one joins the row while it is shown. -->
+          <div v-if="menuTabs.length" ref="tabMenuEl" class="al-tabmenu" @keydown.esc="tabMenuOpen = false">
+            <button
+              type="button"
+              class="al-tabmenu__toggle"
+              :aria-expanded="tabMenuOpen"
+              aria-controls="al-tabmenu-list"
+              @click="tabMenuOpen = !tabMenuOpen"
+            ><span aria-hidden="true">⋯</span><span class="al-visually-hidden">More tabs</span></button>
+            <ul v-show="tabMenuOpen" id="al-tabmenu-list" class="al-tabmenu__list">
+              <li v-for="tab in menuTabs" :key="tab.key">
+                <button
+                  type="button"
+                  class="al-tabmenu__item"
+                  :data-title="tab.sourceTitle || null"
+                  :aria-current="activeKey === tab.key ? 'true' : null"
+                  @click="selectFromMenu(tab)"
+                >{{ tab.title }}</button>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
     </header>
@@ -256,7 +375,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     <!-- The panel of the tabs above: it holds the form or the history, so the
          tabs' aria-controls always points to an element that exists. -->
-    <div id="al-form-panel" class="al-editor__panel" role="tabpanel" :aria-labelledby="`al-form-tab-${which}`">
+    <div id="al-form-panel" class="al-editor__panel" role="tabpanel" :aria-labelledby="`al-form-tab-${activeKey}`">
       <HistoryViewer v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
       <form v-else-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
         <FieldNodes :key="loadKey" :nodes="form.fields.value" />
