@@ -4,6 +4,7 @@ import { adminLink, boot, get, navigate, post, showToast, state } from '../api.j
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
 import UnsavedNotice from '../components/UnsavedNotice.vue';
+import ActionButton from '../components/ActionButton.vue';
 
 /**
  * A ModelAdmin-like section (Security, ModelAdmins): the list form with its
@@ -279,22 +280,7 @@ watch(() => navigators.value.map((node) => form.values[node.name]), (values) => 
     <p v-else-if="loading" class="al-empty">Loading…</p>
 
     <footer v-if="payload && payload.actions.length" class="al-actions btn-toolbar">
-      <button
-        v-for="action in mainActions"
-        :id="`${formId}_action_${action.name}`"
-        :key="action.name"
-        type="button"
-        class="al-btn"
-        :class="{ 'al-btn--primary': action.primary, 'al-btn--danger': action.name === 'doDelete' }"
-        :disabled="!!busy || action.disabled"
-        :readonly="action.readonly || null"
-        @click="submit(action.name)"
-      >
-        <!-- Classic icons: tick while saved, save while there are changes. -->
-        <span v-if="action.name === 'doSave'" class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span>
-        <!-- The server says "Saved" for a clean record; with changes it is "Save". -->
-        {{ action.name === 'doSave' && dirty && action.title === 'Saved' ? 'Save' : action.title }}
-      </button>
+      <ActionButton v-for="action in mainActions" :key="action.name" :action="action" :id-prefix="formId" :dirty="dirty" :busy="busy" @run="submit" />
       <!-- Secondary actions ("More options": unpublish, archive …) in a menu. -->
       <div v-for="(group, title) in actionGroups" :key="title" class="al-actions__group">
         <button

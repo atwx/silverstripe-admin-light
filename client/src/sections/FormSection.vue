@@ -4,6 +4,7 @@ import { get, post, showToast, state } from '../api.js';
 import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
 import UnsavedNotice from '../components/UnsavedNotice.vue';
+import ActionButton from '../components/ActionButton.vue';
 
 /**
  * A section that edits one record through its LeftAndMain's edit form
@@ -97,17 +98,7 @@ onMounted(load);
     <p v-else-if="loading" class="al-empty">Loading…</p>
 
     <footer v-if="payload" class="al-actions btn-toolbar">
-      <button
-        v-for="action in payload.actions"
-        :id="`Form_EditForm_action_${action.name}`"
-        :key="action.name"
-        type="button"
-        class="al-btn"
-        :class="{ 'al-btn--primary': action.primary }"
-        :disabled="!!busy || action.disabled"
-        :readonly="action.readonly || null"
-        @click="submit(action.name)"
-      >{{ action.title }}</button>
+      <ActionButton v-for="action in payload.actions" :key="action.name" :action="action" id-prefix="Form_EditForm" :dirty="dirty" :busy="busy" @run="submit" />
       <UnsavedNotice :dirty="dirty" />
     </footer>
   </section>

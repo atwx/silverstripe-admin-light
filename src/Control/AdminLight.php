@@ -716,7 +716,12 @@ class AdminLight extends Controller
                     $actions[] = [
                         'name' => (string) $field->actionName(),
                         'title' => (string) $field->Title(),
-                        'primary' => str_contains((string) $field->extraClass(), 'btn-primary'),
+                        'primary' => (bool) preg_match('/(^|\s)btn-primary(\s|$)/', (string) $field->extraClass()),
+                        // Clean state outlined; the alternate state (text, icon) once there are changes.
+                        'outline' => str_contains((string) $field->extraClass(), 'btn-outline-primary'),
+                        'icon' => $field->getIcon() ?: null,
+                        'iconAlternate' => $field->getAttribute('data-icon-alternate') ?: null,
+                        'textAlternate' => $field->getAttribute('data-text-alternate') ?: null,
                         'disabled' => (bool) $field->isDisabled() || $field->isReadonly(),
                         'readonly' => $field->isReadonly(),
                         'group' => $group,

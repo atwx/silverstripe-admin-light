@@ -4,6 +4,7 @@ import { adminLink, get, navigate, post, showToast, upload } from '../api.js';
 import Modal from '../components/Modal.vue';
 import FileEditor from '../components/FileEditor.vue';
 import FileSelectPanel from '../components/FileSelectPanel.vue';
+import { icon } from '../icons.js';
 
 /**
  * The Files section (AssetAdmin): a folder's files as a gallery or table,
@@ -851,16 +852,16 @@ function statusOf(item) {
         </div>
         <div class="al-files__toolbar" role="toolbar" aria-label="Files">
           <button v-if="folder?.canCreate" id="add-folder-button" type="button" class="al-btn" @click="startCreate">
-            <span class="al-btn__icon font-icon-folder-add" aria-hidden="true"></span>Add new folder
+            <span class="al-btn__icon font-icon-folder-add" aria-hidden="true" v-html="icon('folder-plus')"></span>Add new folder
           </button>
           <label v-if="folder?.canUpload" class="al-btn al-btn--primary al-files__upload">
-            <span class="al-btn__icon font-icon-upload" aria-hidden="true"></span>Upload
+            <span class="al-btn__icon font-icon-upload" aria-hidden="true" v-html="icon('upload')"></span>Upload
             <!-- "dz-hidden-input dz-input-gallery-container": the classic dropzone input (Behat attaches files to it). -->
             <input ref="fileInput" type="file" multiple class="al-visually-hidden dz-hidden-input dz-input-gallery-container" @change="onPick">
           </label>
           <span class="al-spacer"></span>
           <button v-if="!searchOpen" type="button" class="al-btn" aria-label="Show search" title="Show search" @click="openSearch">
-            <span class="al-btn__icon font-icon-search" aria-hidden="true"></span>Search
+            <span class="al-btn__icon font-icon-search" aria-hidden="true" v-html="icon('search')"></span>Search
           </button>
           <label class="al-files__sort gallery__sort">
             <span class="al-visually-hidden">Sort by</span>
@@ -873,10 +874,10 @@ function statusOf(item) {
           </label>
           <!-- One button that switches to the other view (ids of the classic buttons, Behat). -->
           <button v-if="view === 'grid'" id="button-view-table" type="button" class="al-btn" title="Show as table" @click="setView('table')">
-            <span class="al-btn__icon font-icon-list" aria-hidden="true"></span>Table view
+            <span class="al-btn__icon font-icon-list" aria-hidden="true" v-html="icon('list')"></span>Table view
           </button>
           <button v-else id="button-view-tile" type="button" class="al-btn" title="Show as tiles" @click="setView('grid')">
-            <span class="al-btn__icon font-icon-thumbnails" aria-hidden="true"></span>Tile view
+            <span class="al-btn__icon font-icon-thumbnails" aria-hidden="true" v-html="icon('layout-grid')"></span>Tile view
           </button>
         </div>
 

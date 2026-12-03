@@ -5,6 +5,7 @@ import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from './FieldNodes.vue';
 import UnsavedNotice from './UnsavedNotice.vue';
 import ImageEditor from './ImageEditor.vue';
+import { icon } from '../icons.js';
 
 /**
  * Edit form of a file or folder (AssetAdmin's fileEditForm, built by its
@@ -252,12 +253,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         </fieldset>
         <!-- Inside the form: the actions belong to it ("Save" in #Form_fileEditForm). -->
         <footer class="al-actions btn-toolbar al-file-editor__actions">
-          <button v-if="save" :id="`${formId}_action_save`" name="action_save" type="button" class="al-btn" :disabled="!!busy" @click="run('save')">
-            <span class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true"></span><span>{{ dirty ? 'Save' : 'Saved' }}</span>
+          <button v-if="save" :id="`${formId}_action_save`" name="action_save" type="button" class="al-btn" :class="dirty ? 'al-btn--primary btn-primary' : 'al-btn--outline btn-outline-primary'" :disabled="!!busy" @click="run('save')">
+            <span class="al-btn__icon" :class="dirty ? 'font-icon-save' : 'font-icon-tick'" aria-hidden="true" v-html="icon(dirty ? 'save' : 'check')"></span><span>{{ dirty ? 'Save' : 'Saved' }}</span>
           </button>
-          <button v-if="publish" :id="`${formId}_action_publish`" name="action_publish" type="button" class="al-btn" :class="{ 'al-btn--primary': !isPublished || dirty }" :disabled="!!busy" @click="run('publish')">
+          <button v-if="publish" :id="`${formId}_action_publish`" name="action_publish" type="button" class="al-btn" :class="!isPublished || dirty ? 'al-btn--primary btn-primary' : 'al-btn--outline btn-outline-primary'" :disabled="!!busy" @click="run('publish')">
             <!-- Classic icons: rocket while there is something to publish, tick when published. -->
-            <span class="al-btn__icon" :class="!isPublished || dirty ? 'font-icon-rocket' : 'font-icon-tick'" aria-hidden="true"></span><span>{{ !isPublished || dirty ? 'Publish' : 'Published' }}</span>
+            <span class="al-btn__icon" :class="!isPublished || dirty ? 'font-icon-rocket' : 'font-icon-tick'" aria-hidden="true" v-html="icon(!isPublished || dirty ? 'rocket' : 'check')"></span><span>{{ !isPublished || dirty ? 'Publish' : 'Published' }}</span>
           </button>
           <div v-if="menu.length || record.url" class="al-actions__group">
             <button type="button" class="al-btn" title="Other actions" aria-haspopup="true" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">Other actions</button>

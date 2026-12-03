@@ -419,9 +419,11 @@ textarea.al-input { resize: vertical; }
 .al-flags .badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; font-size: 12px; background: var(--al-surface-2); border: 1px solid var(--al-border); color: var(--al-text); }
 .al-tab__error { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: var(--al-danger); color: #fff; font-size: 11px; font-weight: 700; }
 .unsaved-changes-indicator--warning { color: var(--al-danger); font-weight: 600; }
-.al-btn__icon { display: inline-block; width: 1em; margin-right: 4px; }
-.al-btn__icon.font-icon-tick::before { content: '✓'; }
-.al-btn__icon.font-icon-save::before { content: '●'; }
+.al-btn__icon { display: inline-flex; vertical-align: -2px; margin-right: 6px; line-height: 0; }
+/* Lucide icons only: no glyphs of Silverstripe's icon font (font-icon-* classes stay for Behat). */
+.al-btn__icon::before { content: none !important; }
+.al-btn--outline { border-color: var(--al-primary); color: var(--al-primary); background: var(--al-surface); }
+.al-btn--outline:hover:not(:disabled) { background: color-mix(in srgb, var(--al-primary) 8%, var(--al-surface)); }
 .al-tree-toolbar { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--al-border); flex: none; }
 .al-add-page__step > .al-check { display: flex; margin: 4px 0; }
 .al-add-page__step { margin: 16px 0; }

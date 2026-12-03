@@ -44,6 +44,7 @@ import loaderCircle from 'lucide-static/icons/loader-circle.svg?raw';
 import triangleAlert from 'lucide-static/icons/triangle-alert.svg?raw';
 import ban from 'lucide-static/icons/ban.svg?raw';
 import languages from 'lucide-static/icons/languages.svg?raw';
+import columns2 from 'lucide-static/icons/columns-2.svg?raw';
 
 const SOURCES = {
   'check': check,
@@ -87,6 +88,7 @@ const SOURCES = {
   'triangle-alert': triangleAlert,
   'ban': ban,
   'languages': languages,
+  'columns-2': columns2,
 };
 
 // Silverstripe's menu_icon_class names → Lucide (sections of the main menu).

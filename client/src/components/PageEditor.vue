@@ -6,6 +6,7 @@ import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
 import HistoryViewer from './HistoryViewer.vue';
 import PreviewModeSwitch from './PreviewModeSwitch.vue';
+import ActionButton from './ActionButton.vue';
 
 const props = defineProps({ id: { type: Number, required: true } });
 const emit = defineEmits(['saved', 'navigate']);
@@ -73,17 +74,6 @@ const CONFIRM = {
 const mainActions = computed(() => (payload.value?.actions || []).filter((a) => !a.group));
 const moreActions = computed(() => (payload.value?.actions || []).filter((a) => a.group));
 const moreOpen = ref(false);
-
-/** "Saved"/"Published" describe a clean page; with changes they become verbs. */
-function actionLabel(action) {
-  if (dirty.value && action.title === 'Saved') {
-    return 'Save';
-  }
-  if (dirty.value && action.title === 'Published') {
-    return 'Publish';
-  }
-  return action.title;
-}
 
 async function runAction(action) {
   moreOpen.value = false;
@@ -398,17 +388,7 @@ onBeforeUnmount(() => {
     </div>
 
     <footer v-if="record && which !== 'history'" class="al-actions btn-toolbar">
-      <button
-        v-for="action in mainActions"
-        :id="`Form_EditForm_action_${action.name}`"
-        :key="action.name"
-        type="button"
-        class="al-btn"
-        :class="{ 'al-btn--primary': action.primary }"
-        :disabled="!!busy || action.disabled"
-        :readonly="action.readonly || null"
-        @click="runAction(action.name)"
-      >{{ busy === action.name ? `${actionLabel(action)}…` : actionLabel(action) }}</button>
+      <ActionButton v-for="action in mainActions" :key="action.name" :action="action" id-prefix="Form_EditForm" :dirty="dirty" :busy="busy" @run="runAction" />
       <div v-if="moreActions.length || payload.moreInfo" class="al-actions__group">
         <button type="button" class="al-btn" title="More options" aria-haspopup="true" :aria-expanded="moreOpen" aria-controls="ActionMenus_MoreOptions" @click="moreOpen = !moreOpen">More options</button>
         <!-- ID of the classic menu (Behat); notes such as the publish state first. -->
