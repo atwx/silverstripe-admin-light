@@ -29,7 +29,7 @@ async function fetchNodes(params) {
 /** Lucide icons for the page type classes of the nodes (and their loaded children). */
 function withIcons(nodes) {
   for (const node of nodes) {
-    node.icon = treeIcon(node.icon);
+    node.icon = treeIcon(node.icon, node.type);
     if (Array.isArray(node.children)) {
       withIcons(node.children);
     }
@@ -141,7 +141,7 @@ function update(data) {
     return reloadTo(Number(data.key));
   }
   node.setTitle(data.title);
-  node.icon = treeIcon(data.icon);
+  node.icon = treeIcon(data.icon, data.type);
   if (node.classes?.size) {
     node.setClass([...node.classes], false);
   }

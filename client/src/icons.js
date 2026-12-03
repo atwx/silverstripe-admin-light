@@ -163,11 +163,13 @@ export const PAGE_ICONS = {
  * The server's classes are kept on the element. `base` adds classes of the
  * caller (e.g. Wunderbaum's wb-icon).
  */
-export function classIcon(classes, { map = PAGE_ICONS, fallback = 'file', base = '', tag = 'i' } = {}) {
+export function classIcon(classes, { map = PAGE_ICONS, fallback = 'file', base = '', tag = 'i', title = '' } = {}) {
   const list = typeof classes === 'string' ? classes.split(/\s+/).filter(Boolean) : [];
   const own = list.join(' ');
   const mapped = list.find((name) => name in map);
-  const attrs = (extra) => `class="${[base, 'al-ico', extra, own].filter(Boolean).join(' ')}" aria-hidden="true"`;
+  // title: a tooltip (e.g. the page type); the icon stays hidden from screen readers.
+  const tip = title ? ` title="${String(title).replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}"` : '';
+  const attrs = (extra) => `class="${[base, 'al-ico', extra, own].filter(Boolean).join(' ')}"${tip} aria-hidden="true"`;
   if (mapped) {
     return `<${tag} ${attrs('al-ico--svg')}>${icon(map[mapped])}</${tag}>`;
   }
@@ -183,11 +185,11 @@ export function classIcon(classes, { map = PAGE_ICONS, fallback = 'file', base =
 /**
  * A tree node icon as HTML for Wunderbaum (see classIcon()).
  */
-export function treeIcon(classes) {
+export function treeIcon(classes, type = '') {
   if (typeof classes === 'string' && classes.startsWith('<')) {
     return classes;
   }
-  return classIcon(classes, { base: 'wb-icon' });
+  return classIcon(classes, { base: 'wb-icon', title: type });
 }
 
 const cache = {};
