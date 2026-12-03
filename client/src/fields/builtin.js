@@ -8,6 +8,7 @@
  */
 import { h, inject } from 'vue';
 import { boot, mapAdminLink, navigate, withLocale } from '../api.js';
+import { icon } from '../icons.js';
 
 const common = {
   props: {
@@ -431,14 +432,19 @@ export const PermissionCheckboxes = {
 };
 
 /**
- * SiteTreeURLSegmentField: the page URL with an "Edit" button; editing shows
- * the segment input with OK and Cancel (the value changes on OK).
+ * SiteTreeURLSegmentField: the segment with an edit button and a "Preview"
+ * disclosure with the draft and published URL; editing shows the segment input
+ * with OK and Cancel (the value changes on OK).
  */
 export const URLSegmentInput = {
   ...common,
   name: 'URLSegmentInput',
+  setup() {
+    // The page editor's record (publish state), when there is one.
+    return { record: inject('record', null) };
+  },
   data() {
-    return { editing: false, draft: '' };
+    return { editing: false, draft: '', open: false };
   },
   methods: {
     start() {
@@ -454,11 +460,34 @@ export const URLSegmentInput = {
   render() {
     const field = this.field;
     const data = field.data || {};
-    const url = `${data.prefix || ''}${this.modelValue ?? ''}${data.suffix || ''}`;
+    // prefix: base URL with the parent path; suffix: "?stage=Stage" for the draft.
+    const live = `${data.prefix || ''}${this.modelValue ?? ''}`;
+    const draft = `${live}${data.suffix || ''}`;
+    const listId = `${field.id}__urls`;
     if (!this.editing) {
+      const published = this.record?.value ? this.record.value.isPublished : true;
       return h('div', { class: 'al-urlsegment' }, [
-        h('a', { href: url, target: '_blank', rel: 'noopener', class: 'al-urlsegment__url' }, url),
-        field.readOnly || field.disabled ? null : h('button', { type: 'button', class: 'al-btn al-btn--small', 'aria-label': 'Edit URL segment', onClick: this.start }, 'Edit'),
+        h('span', { class: 'al-urlsegment__segment' }, this.modelValue || '/'),
+        field.readOnly || field.disabled ? null : h('button', {
+          type: 'button',
+          class: 'al-btn al-btn--small al-btn--icon-only',
+          title: 'Edit URL segment',
+          onClick: this.start,
+        }, [h('span', { class: 'al-icon-wrap', 'aria-hidden': 'true', innerHTML: icon('pencil') }), h('span', { class: 'al-visually-hidden' }, 'Edit')]),
+        h('button', {
+          type: 'button',
+          class: 'al-btn al-btn--small al-btn--quiet al-urlsegment__toggle',
+          'aria-expanded': String(this.open),
+          'aria-controls': listId,
+          onClick: () => { this.open = !this.open; },
+        }, [h('span', { class: 'al-icon-wrap', 'aria-hidden': 'true', innerHTML: icon(this.open ? 'chevron-down' : 'chevron-right') }), 'Preview']),
+        // Always rendered (hidden while closed), so the page's URLs stay in the markup.
+        h('dl', { id: listId, class: 'al-urlsegment__urls', hidden: !this.open }, [
+          h('dt', null, 'Draft'),
+          h('dd', null, h('a', { href: draft, target: '_blank', rel: 'noopener' }, live)),
+          h('dt', null, 'Published'),
+          h('dd', null, published ? h('a', { href: live, target: '_blank', rel: 'noopener' }, live) : h('span', { class: 'al-hint' }, 'Not published')),
+        ]),
       ]);
     }
     return h('div', { class: 'al-urlsegment' }, [

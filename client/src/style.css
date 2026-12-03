@@ -449,6 +449,12 @@ textarea.al-input { resize: vertical; }
 .al-page-results__meta, .al-page-results__path { font-size: 12px; color: var(--al-muted); }
 .al-urlsegment { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .al-urlsegment__url { overflow-wrap: anywhere; }
+.al-urlsegment__segment { font-weight: 600; overflow-wrap: anywhere; }
+.al-urlsegment__toggle .al-icon-wrap { margin-right: 2px; }
+.al-urlsegment__urls { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 4px 0 0; padding: 8px 12px; background: var(--al-surface-2); border-radius: var(--al-radius); }
+.al-urlsegment__urls[hidden] { display: none; }
+.al-urlsegment__urls dt { color: var(--al-muted); }
+.al-urlsegment__urls dd { margin: 0; overflow-wrap: anywhere; }
 .al-urlsegment__prefix { color: var(--al-muted); }
 .al-urlsegment__input { flex: 1; min-width: 12rem; }
 
