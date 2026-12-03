@@ -208,6 +208,15 @@ const menuTabs = computed(() => allTabs.value.filter((tab) => tab.menu));
 const tabMenuOpen = ref(false);
 const tabMenuEl = ref(null);
 
+/** "tab-Root_Main" for a form tab (the ID of the classic tab buttons), else by key. */
+function tabDomId(tab) {
+  return tab?.id ? `tab-${tab.id}` : `al-form-tab-${tab?.key}`;
+}
+
+const activeTab = computed(() => allTabs.value.find((tab) => tab.key === activeKey.value));
+// The form's own tab panel when the active tab has one, else the editor panel below.
+const panelInForm = computed(() => !!layoutTabs.value && !!tabNode(activeTab.value || {}));
+
 function tabNode(tab) {
   return tab.form === which.value ? rootSet.value?.tabs.find((node) => node.name === tab.tab) : null;
 }
@@ -243,7 +252,7 @@ function selectTab(tab) {
 async function selectFromMenu(tab) {
   selectTab(tab);
   await nextTick();
-  document.getElementById(`al-form-tab-${tab.key}`)?.focus();
+  document.getElementById(tabDomId(tab))?.focus();
 }
 
 function onTabMenuOutside(event) {
@@ -272,7 +281,7 @@ async function onFormTabKeydown(event) {
   }
   selectTab(tabs[next]);
   await nextTick();
-  document.getElementById(`al-form-tab-${activeKey.value}`)?.focus();
+  document.getElementById(tabDomId(activeTab.value))?.focus();
 }
 
 function onKey(event) {
@@ -326,12 +335,12 @@ onBeforeUnmount(() => {
             <button
               v-for="tab in rowTabs"
               :key="tab.key"
-              :id="`al-form-tab-${tab.key}`"
+              :id="tabDomId(tab)"
               type="button"
               role="tab"
               class="nav-item"
               :data-title="tab.sourceTitle || null"
-              aria-controls="al-form-panel"
+              :aria-controls="tabNode(tab) ? tab.id : (tab.form === 'history' || !layoutTabs ? 'al-form-panel' : null)"
               :aria-selected="activeKey === tab.key"
               :tabindex="activeKey === tab.key ? 0 : -1"
               :class="[tab.extraClass, { 'is-active': activeKey === tab.key, active: activeKey === tab.key, 'is-menu-tab': tab.menu }]"
@@ -375,7 +384,7 @@ onBeforeUnmount(() => {
 
     <!-- The panel of the tabs above: it holds the form or the history, so the
          tabs' aria-controls always points to an element that exists. -->
-    <div id="al-form-panel" class="al-editor__panel" role="tabpanel" :aria-labelledby="`al-form-tab-${activeKey}`">
+    <div id="al-form-panel" class="al-editor__panel" :role="panelInForm ? null : 'tabpanel'" :aria-labelledby="panelInForm ? null : tabDomId(activeTab)">
       <HistoryViewer v-if="which === 'history'" :id="props.id" @reverted="onReverted" />
       <form v-else-if="payload" ref="formEl" id="Form_EditForm" class="al-form" :class="{ 'is-loading': loading, changed: dirty }" novalidate @submit.prevent="submit('save')">
         <FieldNodes :key="loadKey" :nodes="form.fields.value" />

@@ -14,7 +14,8 @@ const headerTabs = inject('headerTabs', null);
 // "nav-link": tab buttons inside .nav-item wrappers (markup of the classic React forms).
 const tabMarkup = inject('tabMarkup', 'default');
 
-// The page editor's tab row shows the root tab set's tabs (layout profile).
+// The page editor's tab row shows the root tab set's tabs (layout profile); its
+// buttons have the IDs of the tab buttons here ("tab-Root_Main").
 const rootTabsInRow = inject('rootTabsInRow', null);
 const inRow = (node, depth) => depth === 0 && !!rootTabsInRow?.value;
 
@@ -145,8 +146,8 @@ async function onTabKeydown(event, set) {
         :id="tab.id || null"
         :key="tab.name"
         class="al-tabpanel"
-        :role="node.tabs.length > 1 && !inRow(node, depth) ? 'tabpanel' : null"
-        :aria-labelledby="tab.id && node.tabs.length > 1 && !inRow(node, depth) ? `tab-${tab.id}` : null"
+        :role="node.tabs.length > 1 || inRow(node, depth) ? 'tabpanel' : null"
+        :aria-labelledby="tab.id && (node.tabs.length > 1 || inRow(node, depth)) ? `tab-${tab.id}` : null"
         @al-reveal="activeTabs[node.name] = tab.name"
       >
         <FieldNodes :nodes="tab.children" :depth="depth + 1" />

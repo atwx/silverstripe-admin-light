@@ -152,6 +152,8 @@ class PageEditorLayout
                         'sourceTitle' => $tab['title'],
                         'form' => $form,
                         'tab' => $tab['name'],
+                        // "Root_Main": the tab panel's ID, as in the classic forms.
+                        'id' => $tab['id'] ?? null,
                         'menu' => !empty($def['menu']),
                         // The class of the classic toggle header it replaces (Behat steps click it).
                         'extraClass' => !empty($this->toggleTabs[$form][$tab['name']]) ? 'ui-accordion-header' : null,
@@ -171,6 +173,7 @@ class PageEditorLayout
                         'sourceTitle' => $tab['title'],
                         'form' => $form,
                         'tab' => $tab['name'],
+                        'id' => $tab['id'] ?? null,
                         'menu' => $unknownInMenu,
                     ];
                 }
@@ -182,7 +185,7 @@ class PageEditorLayout
     /**
      * The root tabs of a field list that have fields.
      *
-     * @return list<array{name: string, title: string}>
+     * @return list<array{name: string, title: string, id: string}>
      */
     public function rootTabs(FieldList $fields): array
     {
@@ -193,7 +196,7 @@ class PageEditorLayout
         $tabs = [];
         foreach ($root->getChildren() as $tab) {
             if ($tab instanceof Tab && $tab->Fields()->count()) {
-                $tabs[] = ['name' => $tab->getName(), 'title' => (string) $tab->Title()];
+                $tabs[] = ['name' => $tab->getName(), 'title' => (string) $tab->Title(), 'id' => $tab->ID()];
             }
         }
         return $tabs;
