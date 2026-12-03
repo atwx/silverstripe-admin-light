@@ -45,6 +45,14 @@ import triangleAlert from 'lucide-static/icons/triangle-alert.svg?raw';
 import ban from 'lucide-static/icons/ban.svg?raw';
 import languages from 'lucide-static/icons/languages.svg?raw';
 import columns2 from 'lucide-static/icons/columns-2.svg?raw';
+import cornerUpRight from 'lucide-static/icons/corner-up-right.svg?raw';
+import bookOpen from 'lucide-static/icons/book-open.svg?raw';
+import newspaper from 'lucide-static/icons/newspaper.svg?raw';
+import calendar from 'lucide-static/icons/calendar.svg?raw';
+import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
+import download from 'lucide-static/icons/download.svg?raw';
+import house from 'lucide-static/icons/house.svg?raw';
+import fileSymlink from 'lucide-static/icons/file-symlink.svg?raw';
 
 const SOURCES = {
   'check': check,
@@ -89,6 +97,14 @@ const SOURCES = {
   'ban': ban,
   'languages': languages,
   'columns-2': columns2,
+  'corner-up-right': cornerUpRight,
+  'book-open': bookOpen,
+  'newspaper': newspaper,
+  'calendar': calendar,
+  'circle-help': circleHelp,
+  'download': download,
+  'house': house,
+  'file-symlink': fileSymlink,
 };
 
 // Silverstripe's menu_icon_class names → Lucide (sections of the main menu).
@@ -106,6 +122,36 @@ export const MENU_ICONS = {
   'font-icon-block-layout': 'layout-dashboard',
   'font-icon-p-alt': 'file-text',
 };
+
+// Page type icons (cms_icon_class) → Lucide, for the page tree.
+export const PAGE_ICONS = {
+  'font-icon-page': 'file',
+  'font-icon-p-redirect': 'corner-up-right',
+  'font-icon-p-virtual': 'file-symlink',
+  'font-icon-p-error': 'triangle-alert',
+  'font-icon-p-home': 'house',
+  'font-icon-p-archive': 'archive',
+  'font-icon-book-open': 'book-open',
+  'font-icon-news': 'newspaper',
+  'font-icon-search': 'search',
+  'font-icon-torsos-all': 'users',
+  'font-icon-calendar': 'calendar',
+  'font-icon-help-circled': 'circle-help',
+  'font-icon-down-circled': 'download',
+  'font-icon-block-layout': 'layout-dashboard',
+};
+
+/**
+ * A tree node icon as HTML for Wunderbaum: the Lucide icon of the page type,
+ * keeping the classes (record-icon, font-icon-…) the server sent.
+ */
+export function treeIcon(classes) {
+  if (typeof classes !== 'string' || classes.startsWith('<')) {
+    return classes;
+  }
+  const type = classes.split(/\s+/).find((name) => name in PAGE_ICONS);
+  return `<i class="wb-icon ${classes}">${icon(PAGE_ICONS[type] || 'file')}</i>`;
+}
 
 const cache = {};
 

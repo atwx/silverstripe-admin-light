@@ -761,3 +761,8 @@ html[data-skin="modern"] {
 .al-textcheck__fields > .al-field--checkbox > * { grid-column: auto; }
 .al-segments--icons button { display: inline-flex; align-items: center; padding: 5px 9px; font-size: 16px; }
 .al-btn.is-active { background: var(--al-accent-soft); border-color: var(--al-accent); }
+/* Tree icons are Lucide SVGs (icons.js); no glyphs of the Silverstripe icon font. */
+.wunderbaum .wb-icon::before, .wunderbaum .wb-expander::before { content: none !important; }
+.wunderbaum i.wb-icon, .wunderbaum i.wb-expander { display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+.wunderbaum i.wb-icon .al-icon, .wunderbaum i.wb-expander .al-icon { width: 16px; height: 16px; }
+.al-spin .al-icon { animation: al-spin 1s linear infinite; }

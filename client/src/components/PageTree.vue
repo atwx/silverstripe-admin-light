@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Wunderbaum } from 'wunderbaum';
 import { get, post, showToast, state } from '../api.js';
+import { icon, treeIcon } from '../icons.js';
 
 /*
  * Page tree from the sitetree-light index: the first request loads the top
@@ -22,7 +23,18 @@ async function fetchNodes(params) {
     canOrganise = data.canOrganise;
     rootDisallowed = data.hints?.Root?.disallowedChildren || [];
   }
-  return data.nodes || [];
+  return withIcons(data.nodes || []);
+}
+
+/** Lucide icons for the page type classes of the nodes (and their loaded children). */
+function withIcons(nodes) {
+  for (const node of nodes) {
+    node.icon = treeIcon(node.icon);
+    if (Array.isArray(node.children)) {
+      withIcons(node.children);
+    }
+  }
+  return nodes;
 }
 
 /** Drop regions on a node for the dragged page (like the classic tree's checks). */
@@ -129,7 +141,7 @@ function update(data) {
     return reloadTo(Number(data.key));
   }
   node.setTitle(data.title);
-  node.icon = data.icon;
+  node.icon = treeIcon(data.icon);
   if (node.classes?.size) {
     node.setClass([...node.classes], false);
   }
@@ -210,16 +222,17 @@ onMounted(() => {
     quicksearch: true,
     scrollIntoViewOnExpandClick: false,
     iconMap: {
-      expanderExpanded: 'font-icon-down-dir',
-      expanderCollapsed: 'font-icon-right-dir',
-      expanderLazy: 'font-icon-right-dir',
-      loading: 'font-icon-spinner al-spin',
-      error: 'font-icon-attention',
-      noData: 'font-icon-block',
-      doc: 'font-icon-page',
-      folder: 'font-icon-page',
-      folderOpen: 'font-icon-page',
-      folderLazy: 'font-icon-page',
+      // Lucide (icons.js); Wunderbaum takes HTML with its own classes.
+      expanderExpanded: `<i class="wb-expander">${icon('chevron-down')}</i>`,
+      expanderCollapsed: `<i class="wb-expander">${icon('chevron-right')}</i>`,
+      expanderLazy: `<i class="wb-expander">${icon('chevron-right')}</i>`,
+      loading: `<i class="wb-icon al-spin">${icon('loader-circle')}</i>`,
+      error: `<i class="wb-icon">${icon('triangle-alert')}</i>`,
+      noData: `<i class="wb-icon">${icon('ban')}</i>`,
+      doc: treeIcon('font-icon-page'),
+      folder: treeIcon('font-icon-page'),
+      folderOpen: treeIcon('font-icon-page'),
+      folderLazy: treeIcon('font-icon-page'),
     },
     strings: { loading: 'Loading…', loadError: 'Error loading', noData: 'No pages' },
     lazyLoad: (e) => fetchNodes({ ParentID: e.node.key }),
