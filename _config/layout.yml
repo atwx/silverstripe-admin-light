@@ -22,7 +22,7 @@ Atwx\AdminLight\Layout\PageEditorLayout:
       tabs:
         content: { form: content, tab: Main, title: Content }
         metadata: { form: content, tab: Metadata }
-        settings: { form: settings, tab: Settings }
+        settings: { form: settings, tab: Settings, title: Settings }
         dependent: { form: content, tab: Dependent, menu: true }
         localisation: { form: content, tab: Locales, menu: true }
         history: { form: history, title: History, menu: true }

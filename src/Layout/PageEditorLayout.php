@@ -11,6 +11,7 @@ use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\FormField;
 use SilverStripe\Forms\Tab;
 use SilverStripe\Forms\TabSet;
+use SilverStripe\Forms\ToggleCompositeField;
 
 /**
  * Where the page editor puts the tabs and actions Silverstripe defines.
@@ -58,6 +59,13 @@ class PageEditorLayout
     private ?array $resolved = null;
 
     /**
+     * Tabs that replace a collapsible section (ToggleCompositeField), per form.
+     *
+     * @var array<string, array<string, bool>>
+     */
+    private array $toggleTabs = [];
+
+    /**
      * The settings of the active profile, with its "extends" chain applied.
      *
      * @return array<string, mixed>
@@ -95,6 +103,9 @@ class PageEditorLayout
                 continue;
             }
             $fields->removeByName((string) $name);
+            if ($field instanceof ToggleCompositeField) {
+                $this->toggleTabs[$form][(string) $move['tab']] = true;
+            }
             $moved = !empty($move['unwrap']) && $field instanceof CompositeField
                 ? $field->getChildren()->toArray()
                 : [$field];
@@ -114,7 +125,7 @@ class PageEditorLayout
      * The tabs of the page editor's row.
      *
      * @param array<string, list<array{name: string, title: string}>> $formTabs root tabs per form ("content", "settings")
-     * @return list<array{key: string, title: string, sourceTitle: ?string, form: string, tab: ?string, menu: bool}>
+     * @return list<array{key: string, title: string, sourceTitle: ?string, form: string, tab: ?string, menu: bool, extraClass?: ?string}>
      */
     public function tabs(array $formTabs, bool $history): array
     {
@@ -142,6 +153,8 @@ class PageEditorLayout
                         'form' => $form,
                         'tab' => $tab['name'],
                         'menu' => !empty($def['menu']),
+                        // The class of the classic toggle header it replaces (Behat steps click it).
+                        'extraClass' => !empty($this->toggleTabs[$form][$tab['name']]) ? 'ui-accordion-header' : null,
                     ];
                     $used[$form . '.' . $tab['name']] = true;
                     break;

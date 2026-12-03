@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
               aria-controls="al-form-panel"
               :aria-selected="activeKey === tab.key"
               :tabindex="activeKey === tab.key ? 0 : -1"
-              :class="{ 'is-active': activeKey === tab.key, active: activeKey === tab.key, 'is-menu-tab': tab.menu }"
+              :class="[tab.extraClass, { 'is-active': activeKey === tab.key, active: activeKey === tab.key, 'is-menu-tab': tab.menu }]"
               @click="selectTab(tab)"
             >
               {{ tab.title }}
