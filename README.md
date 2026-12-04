@@ -4,6 +4,25 @@ A lean admin for Silverstripe CMS 6. It serves `/admin` and renders the sections
 supports itself; every other section, and every request of the classic UI, is passed on
 to the classic admin unchanged. Not feature complete yet.
 
+## Installation
+
+```bash
+composer require atwx/silverstripe-admin-light:dev-main atwx/silverstripe-sitetree-light:dev-main
+```
+
+Without Packagist, add both repositories to the project's `composer.json` first:
+
+```json
+"repositories": [
+    {"type": "vcs", "url": "https://github.com/atwx/silverstripe-admin-light"},
+    {"type": "vcs", "url": "https://github.com/atwx/silverstripe-sitetree-light"}
+]
+```
+
+The built client (`client/dist`) is part of the repository; no frontend build is needed.
+
+Developed in [atwx/silverstripe-light-demo](https://github.com/atwx/silverstripe-light-demo) (private); this repository is a read-only mirror, updated on every release of the demo.
+
 ## Sections and the classic admin
 
 `_config/takeover.yml` maps `/admin` to `AdminLight` (`take_over_admin: true`). The menu is
