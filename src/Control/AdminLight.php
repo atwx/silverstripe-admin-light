@@ -783,6 +783,8 @@ class AdminLight extends Controller
                         'disabled' => (bool) $field->isDisabled() || $field->isReadonly(),
                         'readonly' => $field->isReadonly(),
                         'group' => $group,
+                        // Popup actions of s2hub/silverstripe-cms-popup open a dialog instead of posting.
+                        'modal' => $this->modalOf($field),
                     ];
                 } elseif ($field instanceof CompositeField) {
                     // Actions in a popover or an action menu tab ("More options",
@@ -799,6 +801,26 @@ class AdminLight extends Controller
         };
         $collect($form->Actions(), null);
         return $actions;
+    }
+
+    /**
+     * Dialog of a popup action (s2hub/silverstripe-cms-popup): only batch
+     * actions (CmsModalBatch) are supported, the dialog calls their endpoints.
+     *
+     * @return array{component: string, title: string, data: array<string, mixed>}|null
+     */
+    protected function modalOf(FormAction $field): ?array
+    {
+        if (!is_a($field, 'S2Hub\\CmsPopup\\Forms\\CmsModalAction')
+            || $field->getModalComponent() !== 'CmsModalBatch'
+        ) {
+            return null;
+        }
+        return [
+            'component' => $field->getModalComponent(),
+            'title' => $field->getModalTitle(),
+            'data' => $field->getModalData(),
+        ];
     }
 
     /**

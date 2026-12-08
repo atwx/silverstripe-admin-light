@@ -7,6 +7,7 @@ import FieldNodes from './FieldNodes.vue';
 import HistoryViewer from './HistoryViewer.vue';
 import PreviewModeSwitch from './PreviewModeSwitch.vue';
 import ActionButton from './ActionButton.vue';
+import BatchDialog from './BatchDialog.vue';
 import { icon } from '../icons.js';
 
 const props = defineProps({ id: { type: Number, required: true } });
@@ -76,8 +77,16 @@ const mainActions = computed(() => (payload.value?.actions || []).filter((a) => 
 const moreActions = computed(() => (payload.value?.actions || []).filter((a) => a.group));
 const moreOpen = ref(false);
 
+// Popup action (e.g. "Auto Translate") whose dialog is open.
+const batchAction = ref(null);
+
 async function runAction(action) {
   moreOpen.value = false;
+  const popup = (payload.value?.actions || []).find((a) => a.name === action && a.modal);
+  if (popup) {
+    batchAction.value = popup;
+    return;
+  }
   if (action === 'save' || action === 'publish') {
     submit(action);
     return;
@@ -437,5 +446,6 @@ onBeforeUnmount(() => {
       <!-- Without a preview its switch sits here; with one, under the preview. -->
       <PreviewModeSwitch v-if="state.preview === 'off'" class="al-actions__end" />
     </footer>
+    <BatchDialog :action="batchAction" @close="batchAction = null" @done="load(); draftChanged()" />
   </section>
 </template>

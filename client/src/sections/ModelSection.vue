@@ -5,6 +5,7 @@ import { provideFormState, useFormState } from '../form-state.js';
 import FieldNodes from '../components/FieldNodes.vue';
 import UnsavedNotice from '../components/UnsavedNotice.vue';
 import ActionButton from '../components/ActionButton.vue';
+import BatchDialog from '../components/BatchDialog.vue';
 
 /**
  * A ModelAdmin-like section (Security, ModelAdmins): the list form with its
@@ -139,8 +140,16 @@ const actionGroups = computed(() => {
 });
 const openGroup = ref(null);
 
+// Popup action (e.g. "Auto Translate") whose dialog is open.
+const batchAction = ref(null);
+
 async function submit(action) {
   if (busy.value || !action) {
+    return;
+  }
+  const popup = (payload.value?.actions || []).find((a) => a.name === action && a.modal);
+  if (popup) {
+    batchAction.value = popup;
     return;
   }
   if (CONFIRM[action] && !window.confirm(CONFIRM[action])) {
@@ -306,5 +315,6 @@ watch(() => navigators.value.map((node) => form.values[node.name]), (values) => 
       </div>
       <UnsavedNotice :dirty="dirty" />
     </footer>
+    <BatchDialog :action="batchAction" @close="batchAction = null" @done="load()" />
   </section>
 </template>

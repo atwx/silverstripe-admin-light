@@ -831,3 +831,19 @@ html[data-skin="modern"] {
 /* The preview area keeps its 4:3 size whatever the image; the image fits inside. */
 .gallery-item__preview { flex: none; overflow: hidden; }
 .gallery-item__preview > .gallery-item__thumb { position: absolute; inset: 0; }
+
+/* Batch dialog (popup actions of s2hub/silverstripe-cms-popup, e.g. Auto Translate). */
+.al-batch__form { display: grid; gap: 12px; }
+.al-batch__form .form-group, .al-batch__form .field { display: grid; gap: 6px; margin: 0; }
+.al-batch__form ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.al-batch__form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; }
+.al-batch__form .field.checkbox, .al-batch__form .checkboxset li { display: flex; align-items: center; gap: 8px; }
+.al-batch__form .checkboxset > .form-label { font-weight: 600; }
+.al-batch__form .form__field-label:empty { display: none; }
+.al-batch__items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.al-batch__item { padding: 8px 10px; border: 1px solid var(--al-border); border-radius: 6px; }
+.al-batch__status { color: var(--al-muted); font-size: 12.5px; margin-left: 6px; }
+.al-batch__item--error { border-color: var(--al-danger-border); background: var(--al-danger-soft); }
+.al-batch__item--error .al-batch__status, .al-batch__message, .al-batch__detail--error { color: var(--al-danger); }
+.al-batch__message { margin: 4px 0 0; font-size: 12.5px; }
+.al-batch__details { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--al-muted); }
