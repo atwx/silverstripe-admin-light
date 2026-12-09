@@ -236,6 +236,17 @@ a.al-member:hover .al-nav__user-name { text-decoration: underline; }
 .al-work.is-preview-only .al-main { display: none; }
 .al-preview { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; background: var(--al-preview-bg); border-left: 1px solid var(--al-border); overflow: hidden; }
 .al-preview__stage { flex: 1; min-height: 0; overflow: hidden; }
+/* Split: the editor's share comes from the handle (--al-split, default 60%),
+   the preview scales to the rest; the page tree narrows. */
+.al-pages:has(> .al-work.is-preview-split) { grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); }
+.al-work.is-preview-split .al-main { flex: 0 0 var(--al-split, 60%); min-width: 280px; }
+.al-work.is-preview-split .al-preview { flex: 1 1 0; min-width: 200px; border-left: 0; }
+.al-split-handle { flex: 0 0 8px; margin: 0 -4px; position: relative; z-index: 3; cursor: col-resize; touch-action: none; background: linear-gradient(to right, transparent 3px, var(--al-border) 3px, var(--al-border) 5px, transparent 5px); }
+.al-split-handle:hover, .al-split-handle:focus-visible, .is-resizing > .al-split-handle { background: linear-gradient(to right, transparent 2px, var(--al-accent) 2px, var(--al-accent) 6px, transparent 6px); }
+.al-split-handle:focus-visible { outline: 2px solid var(--al-accent); outline-offset: 2px; }
+/* The iframe would swallow the pointer while dragging. */
+.al-work__panes.is-resizing { cursor: col-resize; user-select: none; }
+.al-work__panes.is-resizing iframe { pointer-events: none; }
 .al-preview__controls { flex: none; }
 .al-preview__frame { display: block; border: 0; background: #fff; transform-origin: 0 0; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
 .al-preview__loading { position: absolute; top: 16px; right: 20px; margin: 0; padding: 4px 10px; border-radius: 12px; background: var(--al-surface); color: var(--al-muted); font-size: 12px; }
@@ -333,6 +344,8 @@ textarea.al-input { resize: vertical; }
 @media (max-width: 760px) {
   .al-app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .al-nav { width: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--al-border); }
+  .al-split-handle { display: none; }
+  .al-work.is-preview-split .al-main { flex: 1 1 0; min-width: 0; }
   .al-work.is-preview-split .al-preview { display: none; }
   .al-sidebar { border-right: 0; border-bottom: 1px solid var(--al-border); }
   .al-field { grid-template-columns: 1fr; }

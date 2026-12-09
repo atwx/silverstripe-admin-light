@@ -178,7 +178,8 @@ App\Elements\TextElement:
 ### Preview
 
 "Split" / "Preview" in the bottom bar show the page's draft (`PreviewLink()?stage=Stage`, current
-locale) next to or instead of the editor, at desktop, tablet or mobile width (scaled to fit).
+locale) next to or instead of the editor, at desktop, tablet or mobile width (scaled to fit); in Split, a handle between editor and preview
+sets their widths (drag, arrow keys, double-click resets; remembered in the browser).
 It reloads after every save or block change and keeps its scroll position. Blocks are linked
 both ways: working in a block scrolls the preview to it, clicking a block in the preview opens
 it in the editor. Links in the preview do not navigate. In the preview (`?CMSPreview=1`) an

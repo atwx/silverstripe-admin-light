@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { boot, get, pageLink, post, showToast, state } from '../api.js';
+import { boot, get, pageLink, post, readPref, showToast, state, writePref } from '../api.js';
 import PageTree from '../components/PageTree.vue';
 import PageEditor from '../components/PageEditor.vue';
 import PreviewPane from '../components/PreviewPane.vue';
@@ -241,6 +241,52 @@ onMounted(() => {
   window.addEventListener('popstate', onPopState);
   window.addEventListener('admin-light:open', onOpenPage);
 });
+// Split: the editor's share of the width, set with the handle between editor
+// and preview (pointer, or arrow keys on the focused handle), remembered.
+const SPLIT_DEFAULT = 60;
+const SPLIT_MIN = 25;
+const SPLIT_MAX = 80;
+const panes = ref(null);
+const split = ref(clampSplit(Number(readPref('split', SPLIT_DEFAULT))));
+const resizing = ref(false);
+
+function clampSplit(value) {
+  return Number.isFinite(value) ? Math.round(Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, value))) : SPLIT_DEFAULT;
+}
+function setSplit(value) {
+  split.value = clampSplit(value);
+  writePref('split', String(split.value));
+}
+function onSplitPointerdown(event) {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  const handle = event.currentTarget;
+  handle.setPointerCapture(event.pointerId);
+  resizing.value = true;
+  const move = (e) => {
+    const rect = panes.value.getBoundingClientRect();
+    split.value = clampSplit(((e.clientX - rect.left) / rect.width) * 100);
+  };
+  const up = () => {
+    handle.removeEventListener('pointermove', move);
+    resizing.value = false;
+    setSplit(split.value);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up, { once: true });
+  handle.addEventListener('pointercancel', up, { once: true });
+}
+function onSplitKeydown(event) {
+  const step = event.shiftKey ? 10 : 2;
+  const next = { ArrowLeft: split.value - step, ArrowRight: split.value + step, Home: SPLIT_MIN, End: SPLIT_MAX }[event.key];
+  if (next !== undefined) {
+    event.preventDefault();
+    setSplit(next);
+  }
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener('popstate', onPopState);
   window.removeEventListener('admin-light:open', onOpenPage);
@@ -283,7 +329,7 @@ onBeforeUnmount(() => {
       <TreeMenu ref="treeMenu" @edit="open" @add="addHere" @duplicate="duplicate" @move="(id, direction) => tree?.moveBy(id, direction)" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
-      <div class="al-work__panes">
+      <div ref="panes" class="al-work__panes" :class="{ 'is-resizing': resizing }" :style="{ '--al-split': split + '%' }">
       <div class="al-main">
         <AddPageForm v-if="adding" :key="addPreset.errors.length + addPreset.type" :parent-id="addParent" :record-type="addPreset.type" :errors="addPreset.errors" @created="created" @cancel="cancelAdd" />
         <PageEditor v-else-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
@@ -293,6 +339,22 @@ onBeforeUnmount(() => {
           <p class="al-empty">Select a page in the tree.</p>
         </template>
       </div>
+      <div
+        v-if="state.currentId && state.preview === 'split' && state.previewUrl"
+        class="al-split-handle"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="Width of editor and preview"
+        :aria-valuenow="split"
+        :aria-valuemin="SPLIT_MIN"
+        :aria-valuemax="SPLIT_MAX"
+        :aria-valuetext="`Editor ${split} %`"
+        title="Drag to resize, double-click to reset"
+        @pointerdown="onSplitPointerdown"
+        @keydown="onSplitKeydown"
+        @dblclick="setSplit(SPLIT_DEFAULT)"
+      ></div>
       <PreviewPane v-if="state.currentId && state.preview !== 'off' && state.previewUrl" />
       </div>
       <!-- One bar under editor and preview: the page actions (PageEditor), the
