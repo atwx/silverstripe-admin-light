@@ -241,6 +241,49 @@ onMounted(() => {
   window.addEventListener('popstate', onPopState);
   window.addEventListener('admin-light:open', onOpenPage);
 });
+// Page tree width, set with the handle on its right edge (pointer or arrow
+// keys), remembered: long page titles need more room on some sites.
+const TREE_DEFAULT = 320;
+const TREE_MIN = 280;
+const TREE_MAX = 640;
+const treeWidth = ref(clampTree(Number(readPref('tree-width', TREE_DEFAULT))));
+const treeResizing = ref(false);
+
+function clampTree(value) {
+  return Number.isFinite(value) ? Math.round(Math.min(TREE_MAX, Math.max(TREE_MIN, value))) : TREE_DEFAULT;
+}
+function setTreeWidth(value) {
+  treeWidth.value = clampTree(value);
+  writePref('tree-width', String(treeWidth.value));
+}
+function onTreePointerdown(event) {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  const handle = event.currentTarget;
+  const left = handle.parentElement.getBoundingClientRect().left;
+  handle.setPointerCapture(event.pointerId);
+  treeResizing.value = true;
+  const move = (e) => { treeWidth.value = clampTree(e.clientX - left); };
+  const up = () => {
+    handle.removeEventListener('pointermove', move);
+    treeResizing.value = false;
+    setTreeWidth(treeWidth.value);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up, { once: true });
+  handle.addEventListener('pointercancel', up, { once: true });
+}
+function onTreeKeydown(event) {
+  const step = event.shiftKey ? 80 : 20;
+  const next = { ArrowLeft: treeWidth.value - step, ArrowRight: treeWidth.value + step, Home: TREE_MIN, End: TREE_MAX }[event.key];
+  if (next !== undefined) {
+    event.preventDefault();
+    setTreeWidth(next);
+  }
+}
+
 // Split: the editor's share of the width, set with the handle between editor
 // and preview (pointer, or arrow keys on the focused handle), remembered.
 const SPLIT_DEFAULT = 60;
@@ -294,8 +337,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="al-pages">
+  <div class="al-pages" :class="{ 'is-resizing': treeResizing }" :style="{ '--al-tree': treeWidth + 'px' }">
     <aside class="al-sidebar" aria-label="Page tree">
+      <div
+        class="al-tree-handle"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="Width of the page tree"
+        :aria-valuenow="treeWidth"
+        :aria-valuemin="TREE_MIN"
+        :aria-valuemax="TREE_MAX"
+        :aria-valuetext="`${treeWidth} pixels`"
+        title="Drag to resize, double-click to reset"
+        @pointerdown="onTreePointerdown"
+        @keydown="onTreeKeydown"
+        @dblclick="setTreeWidth(TREE_DEFAULT)"
+      ></div>
       <!-- Classes of the classic toolbar and button (Behat). -->
       <div class="al-tree-toolbar cms-content-toolbar">
         <button type="button" class="al-btn al-btn--primary al-btn--small cms-content-addpage-button" @click="startAdd"><span class="al-btn__icon" aria-hidden="true" v-html="icon('plus')"></span>Add new</button>

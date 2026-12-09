@@ -161,7 +161,7 @@ a.al-member:hover .al-nav__user-name { text-decoration: underline; }
 /* Keep focused/scrolled-to fields clear of the sticky action bar. */
 .al-content, .al-main { scroll-padding-bottom: 96px; }
 .al-content:focus { outline: none; }
-.al-pages { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); }
+.al-pages { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: min(var(--al-tree, 320px), 45%) minmax(0, 1fr); }
 .al-pages .al-work { min-height: 0; }
 
 /* Tree */
@@ -178,6 +178,8 @@ a.al-member:hover .al-nav__user-name { text-decoration: underline; }
 .al-folder-tree .wunderbaum,
 .al-treedd .wunderbaum {
   border: 0;
+  /* Wunderbaum always shows a scrollbar (overflow-y: scroll); only when needed. */
+  overflow-y: auto;
   background: transparent;
   font-size: var(--al-font-size);
   --wb-node-text-color: var(--al-text);
@@ -237,13 +239,19 @@ a.al-member:hover .al-nav__user-name { text-decoration: underline; }
 .al-preview { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; background: var(--al-preview-bg); border-left: 1px solid var(--al-border); overflow: hidden; }
 .al-preview__stage { flex: 1; min-height: 0; overflow: hidden; }
 /* Split: the editor's share comes from the handle (--al-split, default 60%),
-   the preview scales to the rest; the page tree narrows. */
-.al-pages:has(> .al-work.is-preview-split) { grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); }
+   the preview scales to the rest. */
 .al-work.is-preview-split .al-main { flex: 0 0 var(--al-split, 60%); min-width: 280px; }
 .al-work.is-preview-split .al-preview { flex: 1 1 0; min-width: 200px; border-left: 0; }
 .al-split-handle { flex: 0 0 8px; margin: 0 -4px; position: relative; z-index: 3; cursor: col-resize; touch-action: none; background: linear-gradient(to right, transparent 3px, var(--al-border) 3px, var(--al-border) 5px, transparent 5px); }
 .al-split-handle:hover, .al-split-handle:focus-visible, .is-resizing > .al-split-handle { background: linear-gradient(to right, transparent 2px, var(--al-accent) 2px, var(--al-accent) 6px, transparent 6px); }
 .al-split-handle:focus-visible { outline: 2px solid var(--al-accent); outline-offset: 2px; }
+/* Page tree width: handle on the tree's right edge (--al-tree). */
+.al-sidebar { position: relative; }
+.al-tree-handle { position: absolute; top: 0; bottom: 0; right: -5px; width: 9px; z-index: 6; cursor: col-resize; touch-action: none; }
+.al-tree-handle:hover, .al-tree-handle:focus-visible, .al-pages.is-resizing .al-tree-handle { background: linear-gradient(to right, transparent 3px, var(--al-accent) 3px, var(--al-accent) 6px, transparent 6px); }
+.al-tree-handle:focus-visible { outline: 2px solid var(--al-accent); outline-offset: 1px; }
+.al-pages.is-resizing { cursor: col-resize; user-select: none; }
+.al-pages.is-resizing iframe { pointer-events: none; }
 /* The iframe would swallow the pointer while dragging. */
 .al-work__panes.is-resizing { cursor: col-resize; user-select: none; }
 .al-work__panes.is-resizing iframe { pointer-events: none; }
@@ -342,6 +350,8 @@ textarea.al-input { resize: vertical; }
 .al-empty { padding: 40px 28px; color: var(--al-muted); }
 
 @media (max-width: 760px) {
+  .al-pages { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); }
+  .al-tree-handle { display: none; }
   .al-app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .al-nav { width: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--al-border); }
   .al-split-handle { display: none; }
@@ -440,6 +450,7 @@ textarea.al-input { resize: vertical; }
 .al-btn--outline { border-color: var(--al-primary); color: var(--al-primary); background: var(--al-surface); }
 .al-btn--outline:hover:not(:disabled) { background: color-mix(in srgb, var(--al-primary) 8%, var(--al-surface)); }
 .al-tree-toolbar { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--al-border); flex: none; }
+.al-tree-toolbar .al-btn { white-space: nowrap; }
 .al-add-page__step > .al-check { display: flex; margin: 4px 0; }
 .al-add-page__step { margin: 16px 0; }
 .al-add-page__type { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: var(--al-radius); }
