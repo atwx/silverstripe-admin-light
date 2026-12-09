@@ -29,5 +29,7 @@
 .al-block__inline { padding: 0 4px 4px; }
 .al-block__form { padding: 0 16px 8px; border-top: 1px solid var(--al-border); }
 .al-block__form .al-tabs { margin: 0 -16px 12px; padding: 0 8px; }
-.al-btn--danger { background: var(--al-danger); border-color: var(--al-danger); color: #fff; }
+.al-block .al-btn--danger { background: var(--al-danger); border-color: var(--al-danger); color: #fff; }
+.al-block .al-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--al-danger) 82%, black); border-color: color-mix(in srgb, var(--al-danger) 82%, black); }
+.al-block__actions .al-btn--icon-only { font-size: 15px; padding: 4px 6px; }
 .al-block.is-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--al-accent) 35%, transparent); }

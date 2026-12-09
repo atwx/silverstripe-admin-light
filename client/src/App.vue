@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
     <!-- Site name, user and locale above the menu, as in the classic admin. -->
     <div class="al-nav">
       <header class="al-nav__head">
-        <a class="al-brand cms-sitename__title" :href="withLocale(boot.base)" :title="boot.siteTitle">{{ boot.siteTitle }}</a>
+        <a class="al-brand cms-sitename__title" :href="boot.siteUrl || '/'" target="_blank" rel="noopener" :title="`${boot.siteTitle} (opens the website)`">{{ boot.siteTitle }}</a>
         <div class="al-nav__user">
           <a v-if="boot.member && boot.profile" class="al-member cms-login-status__profile-link" :href="withLocale(boot.profile)" :title="boot.member" :aria-current="current === 'myprofile' ? 'page' : null" @click="go({ segment: 'myprofile', kind: 'form', link: boot.profile }, $event)"><AlIcon name="user" /><span class="al-nav__user-name">{{ boot.member }}</span></a>
           <span v-else-if="boot.member" class="al-member"><AlIcon name="user" /><span class="al-nav__user-name">{{ boot.member }}</span></span>

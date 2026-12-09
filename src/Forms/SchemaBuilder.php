@@ -246,6 +246,8 @@ class SchemaBuilder
                 'prefix' => (string) $field->getURLPrefix(),
                 'suffix' => (string) $field->getURLSuffix(),
                 'help' => (string) $field->getHelpText(),
+                // Segment of a page that was never named ("new-page"): follows the title.
+                'defaultUrl' => (string) $field->getDefaultURL(),
             ]);
         }
         // ListboxField uses the combobox of the searchable dropdowns: same value

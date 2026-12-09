@@ -28,8 +28,9 @@ async function load() {
   }
   try {
     const data = await get(`/area/${areaId}`);
-    elements.value = data.elements;
-    types.value = data.types;
+    // An archived page's area answers without blocks.
+    elements.value = data.elements || [];
+    types.value = data.types || [];
     error.value = '';
   } catch (e) {
     error.value = e.message;

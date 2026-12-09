@@ -1,5 +1,4 @@
 <script setup>
-import PreviewModeSwitch from './PreviewModeSwitch.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { state } from '../api.js';
 
@@ -131,13 +130,12 @@ onBeforeUnmount(() => observer?.disconnect());
       ></iframe>
     </div>
     <p v-if="loading" class="al-preview__loading">Loading preview…</p>
-    <!-- Under the preview, as in the classic admin: version left, modes right. -->
-    <div class="al-preview__toolbar">
+    <!-- Version switch in the editor's bottom bar, next to the preview modes (PagesSection). -->
+    <Teleport defer to="#al-workbar-preview">
       <div class="al-preview__controls cms-preview-controls al-segments al-segments--small" role="group" aria-label="Version">
         <button type="button" :aria-pressed="stage === 'Stage'" :class="{ 'is-active': stage === 'Stage' }" @click="setStage('Stage')">Draft</button>
         <button type="button" :aria-pressed="stage === 'Live'" :class="{ 'is-active': stage === 'Live' }" @click="setStage('Live')">Published</button>
       </div>
-      <PreviewModeSwitch />
-    </div>
+    </Teleport>
   </section>
 </template>

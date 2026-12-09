@@ -27,9 +27,12 @@ Atwx\AdminLight\Layout\PageEditorLayout:
         localisation: { form: content, tab: Locales, menu: true }
         history: { form: history, title: History, menu: true }
       # The metadata toggle of the content tab becomes a tab of its own.
+      # The blocks (Elemental's area, named after its relation) go under the
+      # page's other fields of the content tab.
       moves:
         content:
           Metadata: { tab: Metadata, unwrap: true }
+          ElementalArea: { tab: Main }
       # Tabs not named above (added by modules or by Silverstripe updates).
       unknown: tabs
       actions:

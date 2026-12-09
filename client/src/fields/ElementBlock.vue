@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { FieldNodes, classIcon, get, post, provideFormState, resolveField, state, useFormState } from 'admin-light';
+import { FieldNodes, classIcon, get, icon, post, provideFormState, resolveField, showToast, state, useFormState } from 'admin-light';
 
 /*
  * One Elemental block: header with type, title, state and actions; the
@@ -101,6 +101,35 @@ async function action(name) {
   }
 }
 
+// The page editor refreshes its publish state (a published block may leave nothing to publish).
+const recordChanged = inject('recordChanged', null);
+const publishing = ref(false);
+
+/** Publishes this block on its own (unsaved changes are saved first). */
+async function publish() {
+  if (publishing.value) {
+    return;
+  }
+  publishing.value = true;
+  try {
+    if (loaded.value && form.dirty.value && !(await save())) {
+      return;
+    }
+    const data = await post(`/element/${props.element.id}/publish`, {});
+    if (loaded.value) {
+      form.apply(data);
+    }
+    error.value = '';
+    emit('updated', data.element);
+    showToast(`Published "${data.element.title || data.element.type}"`, 'success');
+    recordChanged?.();
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    publishing.value = false;
+  }
+}
+
 const root = ref(null);
 const selected = computed(() => state.blockFromEditor?.id === props.element.id || state.blockFromPreview?.id === props.element.id);
 
@@ -182,9 +211,14 @@ onBeforeUnmount(() => unregister?.());
       <span class="al-block__actions">
         <button v-if="inlineName" type="button" class="al-btn al-btn--small al-btn--quiet" :aria-expanded="expanded" @click="toggle">Settings</button>
         <template v-if="editable">
-          <button type="button" class="al-btn al-btn--small al-btn--quiet" title="Duplicate" @click="action('duplicate')">Duplicate</button>
-          <button v-if="!confirmDelete && element.canDelete" type="button" class="al-btn al-btn--small al-btn--quiet" title="Delete" @click="confirmDelete = true">
-            <span class="font-icon-trash" aria-hidden="true"></span><span class="al-visually-hidden">Delete</span>
+          <button v-if="element.state !== 'published' && element.canPublish" type="button" class="al-btn al-btn--small al-btn--quiet al-btn--icon-only" title="Publish block" :disabled="publishing" @click="publish">
+            <span class="al-icon-wrap" aria-hidden="true" v-html="icon('rocket')"></span><span class="al-visually-hidden">Publish block</span>
+          </button>
+          <button type="button" class="al-btn al-btn--small al-btn--quiet al-btn--icon-only" title="Duplicate block" @click="action('duplicate')">
+            <span class="al-icon-wrap" aria-hidden="true" v-html="icon('copy')"></span><span class="al-visually-hidden">Duplicate</span>
+          </button>
+          <button v-if="!confirmDelete && element.canDelete" type="button" class="al-btn al-btn--small al-btn--quiet al-btn--icon-only" title="Delete block" @click="confirmDelete = true">
+            <span class="al-icon-wrap" aria-hidden="true" v-html="icon('trash-2')"></span><span class="al-visually-hidden">Delete</span>
           </button>
           <template v-if="confirmDelete">
             <button type="button" class="al-btn al-btn--small al-btn--danger" @click="action('delete')">Delete block</button>

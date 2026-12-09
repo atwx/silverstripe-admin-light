@@ -76,6 +76,17 @@ const blockType = computed({
   },
 });
 
+/**
+ * Toolbar buttons keep the editor's focus and selection; the style select has
+ * to take the click itself, or it never opens (its change focuses the editor
+ * again, the selection is kept in the editor state).
+ */
+function keepSelection(event) {
+  if (!event.target.closest('select')) {
+    event.preventDefault();
+  }
+}
+
 async function openLink() {
   const href = editor.value.getAttributes('link').href || '';
   const match = href.match(PAGE_LINK);
@@ -117,7 +128,7 @@ onBeforeUnmount(() => editor.value?.destroy());
 
 <template>
   <div class="al-rte" :class="{ 'al-rte--inline': inline, 'is-focused': focused || linkPanel, 'is-invalid': invalid }">
-    <div v-if="editor && editor.isEditable" class="al-rte__toolbar" role="toolbar" :aria-label="field.title || 'Text formatting'" @mousedown.prevent>
+    <div v-if="editor && editor.isEditable" class="al-rte__toolbar" role="toolbar" :aria-label="field.title || 'Text formatting'" @mousedown="keepSelection">
       <select v-model="blockType" class="al-rte__select" aria-label="Paragraph style">
         <option value="p">Paragraph</option>
         <option value="h2">Heading 2</option>

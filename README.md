@@ -162,8 +162,9 @@ admin. Field modules can open a page with `openPage(id, { locale, block })` from
 
 The page's `ElementalAreaField` becomes a document: blocks one below the other, a
 "+" between blocks to add one of the allowed types, drag handle to reorder, duplicate,
-delete. Each block's form is its own `getCMSFields()`; "Save"/"Publish" on the page save
-all changed blocks first, publishing goes through the page's ownership as usual.
+delete, and publish a single changed block (unsaved changes of it are saved first). Each
+block's form is its own `getCMSFields()`; "Save"/"Publish" on the page save all changed
+blocks first, publishing goes through the page's ownership as usual.
 
 All blocks show a header with a summary and expand to their form. A block can opt in to
 show one field **inline** in the flow (the rest of its fields then sits under "Settings").
@@ -216,6 +217,7 @@ Atwx\AdminLight\Layout\PageEditorLayout:
       moves:
         content:
           Metadata: { tab: Metadata, unwrap: true }   # a field (here a toggle) as a tab of its own
+          ElementalArea: { tab: Main }      # within its own tab: put last
       actions:
         menu: [unpublish]                   # into "More options"
         main: []                            # out of it
@@ -228,6 +230,9 @@ Atwx\AdminLight\Layout\PageEditorLayout:
 - Tabs a profile does not name are appended (`unknown: tabs|menu`), so tabs added by modules
   or Silverstripe updates never vanish.
 - `moves` happen before the form is built; fields keep their names, so saving is unaffected.
+  A move into the tab the field is in already puts it last; the default profile does that
+  with the blocks (`ElementalArea`), so they come after the page's other fields. A block
+  relation with another name needs its own entry.
 - The default profile: Content, Metadata, Settings in the row; Dependent pages, Localisation
   and History in the menu. `profile: classic` keeps the classic two rows.
 

@@ -215,6 +215,7 @@ class AdminLight extends Controller
         'apiBatchAction',
         'apiHistory',
         'apiGridExport',
+        'apiUrlSegment',
     ];
 
     private static array $url_handlers = [
@@ -233,6 +234,7 @@ class AdminLight extends Controller
         'api/move-page' => 'apiMovePage',
         'api/batch-action' => 'apiBatchAction',
         'api/history/$ID!' => 'apiHistory',
+        'api/url-segment/$ID!' => 'apiUrlSegment',
         'api/grid' => 'apiGrid',
         '$Section//$Action/$Sub/$ID' => 'index',
     ];
@@ -372,6 +374,8 @@ class AdminLight extends Controller
             'classicAdmin' => $this->classicLink(),
             'securityID' => SecurityToken::inst()->getValue(),
             'siteTitle' => SiteConfig::current_site_config()->Title,
+            // The site name links to the website, like the classic admin's.
+            'siteUrl' => Director::baseURL(),
             'member' => Security::getCurrentUser()?->getName(),
             // Lets the login dialog after a session expiry ask only for the password.
             'tempID' => Security::getCurrentUser()?->TempIDHash,
@@ -1828,6 +1832,38 @@ class AdminLight extends Controller
      * Items of the tree's context menu for one page: the page types that can be
      * added under it and whether it can be duplicated (like the classic tree menu).
      */
+    /**
+     * GET api/url-segment/{id}?value=…: the URL segment the page would get for a
+     * text (a title or a typed segment), cleaned and unique among its siblings,
+     * like SiteTreeURLSegmentField::suggest() of the classic admin.
+     */
+    public function apiUrlSegment(HTTPRequest $request): HTTPResponse
+    {
+        if (!Permission::check(static::config()->get('required_permission'))) {
+            return $this->json(['error' => 'No access to pages'], 403);
+        }
+        $record = $this->findPage((int) $request->param('ID'));
+        if (!$record || !$record->canEdit()) {
+            return $this->json(['error' => 'Page not found'], 404);
+        }
+        $value = trim((string) $request->getVar('value'));
+        if ($value === '') {
+            return $this->json(['error' => _t(
+                'SilverStripe\\CMS\\Forms\\SiteTreeURLSegmentField.EMPTY',
+                'Please enter a URL segment or click cancel'
+            )], 400);
+        }
+        // A copy: the record itself stays unchanged.
+        $page = clone $record;
+        $page->URLSegment = $page->generateURLSegment($value);
+        $count = 2;
+        while (!$page->validURLSegment()) {
+            $page->URLSegment = preg_replace('/-[0-9]+$/', '', (string) $page->URLSegment) . '-' . $count;
+            $count++;
+        }
+        return $this->json(['value' => (string) $page->URLSegment]);
+    }
+
     public function apiPageMenu(HTTPRequest $request): HTTPResponse
     {
         if (!Permission::check(static::config()->get('required_permission'))) {

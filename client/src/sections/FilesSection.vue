@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { adminLink, get, navigate, post, readPref, showToast, upload, writePref } from '../api.js';
 import Modal from '../components/Modal.vue';
 import FileEditor from '../components/FileEditor.vue';
@@ -659,6 +659,59 @@ function onItemClick(item) {
   }
 }
 
+// Rubber band selection: dragging on free space of the tile view selects the
+// tiles the frame touches (with Ctrl, Cmd or Shift added to the selection).
+// Pointer only; the keyboard selects with Space.
+const band = reactive({ active: false, left: 0, top: 0, width: 0, height: 0 });
+let bandStart = null;
+
+function onBandPointerdown(event) {
+  if (view.value !== 'grid' || event.button !== 0 || (isSelect && !props.multiple)
+    || event.target.closest('.gallery-item, button, a, input, select, textarea, label, form')) {
+    return;
+  }
+  const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+  bandStart = { x: event.clientX, y: event.clientY, base: additive ? [...selected.value] : [], box: event.currentTarget };
+  event.preventDefault();
+  window.addEventListener('pointermove', onBandMove);
+  window.addEventListener('pointerup', onBandEnd, { once: true });
+}
+function onBandMove(event) {
+  if (!bandStart) {
+    return;
+  }
+  const { x, y, base, box } = bandStart;
+  if (!band.active && Math.hypot(event.clientX - x, event.clientY - y) < 5) {
+    return;
+  }
+  band.active = true;
+  const frame = {
+    left: Math.min(x, event.clientX),
+    right: Math.max(x, event.clientX),
+    top: Math.min(y, event.clientY),
+    bottom: Math.max(y, event.clientY),
+  };
+  const origin = box.getBoundingClientRect();
+  Object.assign(band, { left: frame.left - origin.left, top: frame.top - origin.top, width: frame.right - frame.left, height: frame.bottom - frame.top });
+  const hits = items.value.filter((item) => {
+    if (isSelect && !selectable(item)) {
+      return false;
+    }
+    const rect = elFor(keyOf(item))?.getBoundingClientRect();
+    return rect && rect.left < frame.right && rect.right > frame.left && rect.top < frame.bottom && rect.bottom > frame.top;
+  }).map((item) => item.id);
+  selected.value = [...new Set([...base, ...hits])];
+}
+function onBandEnd() {
+  window.removeEventListener('pointermove', onBandMove);
+  bandStart = null;
+  band.active = false;
+}
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onBandMove);
+  window.removeEventListener('pointerup', onBandEnd);
+});
+
 // Keyboard model of the gallery: one tab stop (roving tabindex), arrow keys
 // move by the visual layout, Home/End within the row, Ctrl+Home/End to the
 // first/last item, Enter opens, Space selects. In the table, Left/Right also
@@ -975,28 +1028,6 @@ function statusOf(item) {
 
       <p v-if="error" class="al-alert al-alert--error" role="alert">{{ error }}</p>
 
-      <!-- Selection toolbar ("bulk-actions…": classic class names, Behat). -->
-      <div v-if="selected.length && isSelect" class="al-files__bulk" role="toolbar" aria-label="Selected files">
-        <button type="button" class="al-btn al-btn--small" title="Clear selection" @click="clearSelection">{{ selected.length }} selected <span aria-hidden="true">×</span></button>
-        <button type="button" class="al-btn al-btn--small al-btn--primary" @click="insertSelection()">Insert</button>
-      </div>
-      <div v-if="selected.length && !isSelect" class="al-files__bulk bulk-actions" role="toolbar" aria-label="Selected items">
-        <button type="button" class="al-btn al-btn--small bulk-actions-counter" title="Clear selection" @click="clearSelection">
-          {{ selected.length }} selected <span aria-hidden="true">×</span>
-        </button>
-        <button v-if="selected.length < items.length" type="button" class="al-btn al-btn--small al-btn--quiet bulk-actions-select-all" @click="selectAll">Select all</button>
-        <span class="al-files__bulk-sep" aria-hidden="true"></span>
-        <button v-if="selected.length === 1" type="button" class="al-btn al-btn--small bulk-actions__action" value="edit" @click="open(selectedItems[0]?.type === 'folder' ? { ...selectedItems[0], type: 'file' } : selectedItems[0])">Edit</button>
-        <button v-if="canMoveSelection" type="button" class="al-btn al-btn--small bulk-actions__action" value="move" @click="startMove">Move</button>
-        <button v-if="canDeleteSelection" type="button" class="al-btn al-btn--small al-btn--danger bulk-actions__action" value="delete" :disabled="!!busy" @click="askDelete([...selected])">Delete</button>
-        <div v-if="canPublishSelection || canUnpublishSelection" class="al-actions__group">
-          <button type="button" class="al-btn al-btn--small" aria-haspopup="true" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">View actions</button>
-          <ul v-if="moreOpen" class="al-actions__menu">
-            <li v-if="canPublishSelection"><button type="button" class="al-actions__menuitem bulk-actions__action" value="publish" :disabled="!!busy" @click="bulkPublish('publish')">Publish</button></li>
-            <li v-if="canUnpublishSelection"><button type="button" class="al-actions__menuitem bulk-actions__action" value="unpublish" :disabled="!!busy" @click="bulkPublish('unpublish')">Unpublish</button></li>
-          </ul>
-        </div>
-      </div>
 
       <div
         class="al-files__drop gallery-container"
@@ -1004,8 +1035,10 @@ function statusOf(item) {
         @dragover="onDragOver"
         @dragleave.self="dragOver = false"
         @drop.prevent="onDrop"
+        @pointerdown="onBandPointerdown"
       >
         <p v-if="dragOver" class="al-files__drop-hint" aria-hidden="true">Drop files here to upload</p>
+        <div v-if="band.active" class="al-files__band" aria-hidden="true" :style="{ left: `${band.left}px`, top: `${band.top}px`, width: `${band.width}px`, height: `${band.height}px` }"></div>
         <p v-if="loading && !folder" class="al-empty">Loading…</p>
         <!-- Focusable, so keyboard focus has a place in an empty folder ("gallery__no-item-notice": classic class). -->
         <p v-else-if="folder && !items.length && !uploads.length" class="al-empty gallery__no-item-notice" tabindex="-1">No items found</p>
@@ -1182,6 +1215,30 @@ function statusOf(item) {
           </label>
           <span class="paginator-next"><button v-if="page < pageCount" type="button" class="al-btn al-btn--small" @click="setPage(page + 1)">Next</button></span>
         </nav>
+      </div>
+
+      <!-- Selection toolbar ("bulk-actions…": classic class names, Behat): after the
+           items, kept at the bottom of the view while they scroll. -->
+      <div v-if="selected.length && isSelect" class="al-files__bulk" role="toolbar" aria-label="Selected files">
+        <button type="button" class="al-btn al-btn--small" title="Clear selection" @click="clearSelection">{{ selected.length }} selected <span aria-hidden="true">×</span></button>
+        <button type="button" class="al-btn al-btn--small al-btn--primary" @click="insertSelection()">Insert</button>
+      </div>
+      <div v-if="selected.length && !isSelect" class="al-files__bulk bulk-actions" role="toolbar" aria-label="Selected items">
+        <button type="button" class="al-btn al-btn--small bulk-actions-counter" title="Clear selection" @click="clearSelection">
+          {{ selected.length }} selected <span aria-hidden="true">×</span>
+        </button>
+        <button v-if="selected.length < items.length" type="button" class="al-btn al-btn--small al-btn--quiet bulk-actions-select-all" @click="selectAll">Select all</button>
+        <span class="al-files__bulk-sep" aria-hidden="true"></span>
+        <button v-if="selected.length === 1" type="button" class="al-btn al-btn--small bulk-actions__action" value="edit" @click="open(selectedItems[0]?.type === 'folder' ? { ...selectedItems[0], type: 'file' } : selectedItems[0])">Edit</button>
+        <button v-if="canMoveSelection" type="button" class="al-btn al-btn--small bulk-actions__action" value="move" @click="startMove">Move</button>
+        <button v-if="canDeleteSelection" type="button" class="al-btn al-btn--small al-btn--danger bulk-actions__action" value="delete" :disabled="!!busy" @click="askDelete([...selected])">Delete</button>
+        <div v-if="canPublishSelection || canUnpublishSelection" class="al-actions__group">
+          <button type="button" class="al-btn al-btn--small" aria-haspopup="true" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">View actions</button>
+          <ul v-if="moreOpen" class="al-actions__menu">
+            <li v-if="canPublishSelection"><button type="button" class="al-actions__menuitem bulk-actions__action" value="publish" :disabled="!!busy" @click="bulkPublish('publish')">Publish</button></li>
+            <li v-if="canUnpublishSelection"><button type="button" class="al-actions__menuitem bulk-actions__action" value="unpublish" :disabled="!!busy" @click="bulkPublish('unpublish')">Unpublish</button></li>
+          </ul>
+        </div>
       </div>
     </div>
 

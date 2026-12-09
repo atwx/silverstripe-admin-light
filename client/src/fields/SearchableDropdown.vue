@@ -100,14 +100,22 @@ function show() {
 }
 
 function choose(option) {
-  if (multiple.value) {
-    emit('update:modelValue', [...selected.value, option]);
-  } else {
+  if (!multiple.value) {
     emit('update:modelValue', option);
     open.value = false;
+    term.value = '';
+    results.value = [];
+    return;
   }
-  term.value = '';
-  results.value = [];
+  // A multiselect stays open with the other options (the chosen one leaves the list).
+  emit('update:modelValue', [...selected.value, option]);
+  const index = available.value.indexOf(option);
+  if (term.value) {
+    // The term's watcher searches again for all options.
+    term.value = '';
+  } else {
+    active.value = Math.min(index, available.value.length - 2);
+  }
 }
 
 function remove(option) {

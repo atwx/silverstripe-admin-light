@@ -5,7 +5,6 @@ import { createSubforms, provideFormState, useFormState } from '../form-state.js
 import UnsavedNotice from './UnsavedNotice.vue';
 import FieldNodes from './FieldNodes.vue';
 import HistoryViewer from './HistoryViewer.vue';
-import PreviewModeSwitch from './PreviewModeSwitch.vue';
 import ActionButton from './ActionButton.vue';
 import BatchDialog from './BatchDialog.vue';
 import { icon } from '../icons.js';
@@ -39,6 +38,19 @@ provideFormState(form, activeTabs, computed(() => !!layoutTabs.value));
 provide('record', record);
 provide('subforms', subforms);
 provide('savedAt', savedAt);
+// A nested editor changed the record's state on its own (e.g. published a block):
+// header and actions follow, the form and its unsaved changes stay.
+provide('recordChanged', async () => {
+  try {
+    const data = await get(`/record/${props.id}`, { form: which.value });
+    if (payload.value) {
+      payload.value = { ...payload.value, record: data.record, actions: data.actions, moreInfo: data.moreInfo, node: data.node };
+      emit('saved', data.node);
+    }
+  } catch {
+    // The state shown stays until the next save.
+  }
+});
 
 const dirty = computed(() => form.dirty.value || subforms.dirty);
 defineExpose({ dirty });
@@ -325,7 +337,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="al-editor" :aria-busy="loading">
+  <section class="al-editor al-page-editor" :aria-busy="loading">
     <header v-if="record" class="al-editor__header">
       <nav class="al-crumbs" aria-label="Breadcrumbs">
         <template v-for="(item, i) in record.path.slice(0, -1)" :key="item.id">
@@ -420,6 +432,9 @@ onBeforeUnmount(() => {
       <p v-else-if="loading" class="al-empty">Loading…</p>
     </div>
 
+    <!-- In the bottom bar of the work area (PagesSection): full width under editor
+         and preview, so the buttons keep their place when the preview opens. -->
+    <Teleport defer to="#al-workbar-actions">
     <footer v-if="record && which !== 'history'" class="al-actions btn-toolbar">
       <ActionButton v-for="action in mainActions" :key="action.name" :action="action" id-prefix="Form_EditForm" :dirty="dirty" :busy="busy" @run="runAction" />
       <div v-if="moreActions.length || payload.moreInfo" class="al-actions__group">
@@ -443,9 +458,8 @@ onBeforeUnmount(() => {
       <!-- Always rendered, so screen readers announce the message when it appears. -->
       <!-- Announced by the toast; this is the visual note next to the buttons. -->
       <span class="al-notice">{{ dirty ? '' : notice }}</span>
-      <!-- Without a preview its switch sits here; with one, under the preview. -->
-      <PreviewModeSwitch v-if="state.preview === 'off'" class="al-actions__end" />
     </footer>
+    </Teleport>
     <BatchDialog :action="batchAction" @close="batchAction = null" @done="load(); draftChanged()" />
   </section>
 </template>

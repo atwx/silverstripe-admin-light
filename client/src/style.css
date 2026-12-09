@@ -230,7 +230,8 @@ a.al-member:hover .al-nav__user-name { text-decoration: underline; }
 .al-badge--fluentinvisible { background: var(--al-danger-soft); color: var(--al-danger); border-color: var(--al-danger-border); }
 
 /* Editor */
-.al-work { min-height: 0; display: flex; }
+.al-work { min-height: 0; display: flex; flex-direction: column; }
+.al-work__panes { flex: 1 1 0; min-height: 0; display: flex; }
 .al-main { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; container-type: inline-size; }
 .al-work.is-preview-only .al-main { display: none; }
 .al-preview { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; background: var(--al-preview-bg); border-left: 1px solid var(--al-border); overflow: hidden; }
@@ -454,6 +455,7 @@ textarea.al-input { resize: vertical; }
 
 .al-urlsegment__prefix { color: var(--al-muted); }
 .al-urlsegment__input { flex: 1; min-width: 12rem; }
+.al-urlsegment > .al-message, .al-urlsegment > .al-hint { flex-basis: 100%; margin: 0; }
 
 /* Collapsible sections (ToggleCompositeField) */
 .al-toggle { border: 1px solid var(--al-border); border-radius: var(--al-radius); margin: 16px 0; }
@@ -561,13 +563,15 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 12px; background: var(--al-accent-soft); color: var(--al-accent-strong); }
 .al-chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; border-radius: 50%; }
 .al-chip button:hover, .al-chip button:focus-visible { background: color-mix(in srgb, var(--al-accent-strong) 12%, transparent); }
-.al-files__bulk { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 12px; background: var(--al-dark); color: var(--al-dark-text); border-radius: var(--al-radius); }
+.al-files__bulk { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 28px; margin: auto -28px -28px; background: var(--al-dark); color: var(--al-dark-text); }
+.al-files__bulk .al-actions__menu { top: auto; bottom: calc(100% + 4px); }
 .al-files__bulk .al-btn { background: transparent; color: var(--al-dark-text); border-color: rgb(255 255 255 / 40%); }
 .al-files__bulk .al-btn:hover, .al-files__bulk .al-btn:focus-visible { background: rgb(255 255 255 / 12%); }
 .al-files__bulk .al-btn--danger { border-color: #f97066; color: #ffd5d1; }
 .al-files__bulk .al-actions__menu { color: var(--al-text); }
 .al-files__bulk-sep { width: 1px; align-self: stretch; background: rgb(255 255 255 / 25%); margin: 0 4px; }
 .al-files__drop { position: relative; flex: 1 0 auto; border-radius: var(--al-radius); }
+.al-files__band { position: absolute; z-index: 4; pointer-events: none; border: 1px solid var(--al-accent); background: color-mix(in srgb, var(--al-accent) 12%, transparent); border-radius: 2px; }
 .al-files__drop.is-dragover { outline: 2px dashed var(--al-accent); outline-offset: 4px; background: var(--al-accent-soft); }
 .al-files__drop-hint { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-weight: 600; color: var(--al-accent); pointer-events: none; z-index: 2; }
 .al-files__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-bottom: 18px; }
@@ -630,6 +634,7 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 @media (max-width: 900px) {
   .al-files { flex-direction: column; }
   .al-files__main { padding: 16px; }
+  .al-files__bulk { margin: auto -16px -16px; padding: 10px 16px; }
   .al-file-editor { flex-basis: auto; max-width: none; border-left: 0; border-top: 1px solid var(--al-border); position: static; max-height: none; }
 }
 .al-files__restricted { color: var(--al-muted); margin-left: 6px; }
@@ -662,6 +667,7 @@ a.al-btn { display: inline-flex; align-items: center; text-decoration: none; col
 .al-file-select__details { border-top: 1px solid var(--al-border); margin: 0 16px; }
 .al-files--select { min-height: 60vh; }
 .al-files--select .al-files__main { padding: 0 4px 12px 0; }
+.al-files--select .al-files__bulk { margin: auto -4px -12px 0; padding: 8px 10px; }
 .al-files--select .al-file-editor { max-height: 70vh; position: sticky; top: 0; }
 .gallery-item__draggable { touch-action: pan-y; }
 .gallery-item.is-dragging { opacity: .5; }
@@ -744,12 +750,20 @@ html[data-skin="modern"] {
 .al-btn .al-icon-wrap { vertical-align: -2px; }
 .al-btn--icon-only { display: inline-flex; align-items: center; justify-content: center; padding: 5px 8px; font-size: 16px; }
 
-/* Preview modes at the bottom right (editor action bar or under the preview). */
+/* Bottom bar of the page editor: actions left, preview version and modes right,
+   full width under editor and preview. */
 .al-preview-switch { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .al-actions__end { margin-left: auto; }
-.al-preview { padding-bottom: 0; }
-.al-preview__toolbar { flex: none; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -12px; padding: 10px 12px; background: var(--al-actions-bg); border-top: 1px solid var(--al-border); }
-.al-preview__toolbar .al-preview-switch { margin-left: auto; }
+.al-workbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 28px; background: var(--al-actions-bg); border-top: 1px solid var(--al-border); }
+.al-workbar__actions { flex: 1 1 auto; min-width: 0; }
+/* Its actions are in the bar: room under the form instead. */
+.al-editor.al-page-editor { padding-bottom: 24px; }
+.al-workbar__actions:empty { min-height: 1px; }
+.al-workbar__preview:empty { display: none; }
+.al-workbar .al-actions { position: static; margin: 0; padding: 0; border: 0; background: none; }
+@media (max-width: 760px) {
+  .al-workbar { padding: 10px 16px; }
+}
 
 /* Text field with a checkbox in one row (Elemental's title + "Displayed"). */
 .al-textcheck__fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }

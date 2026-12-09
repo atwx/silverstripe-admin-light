@@ -23,9 +23,10 @@ use SilverStripe\Versioned\Versioned;
  *   POST api/area/{id}/sort                IDs[]
  *   GET  api/element/{id}                  block form (getCMSFields)
  *   POST api/element/{id}                  save (_fields[] like pages)
- *   POST api/element/{id}/duplicate|delete
+ *   POST api/element/{id}/duplicate|delete|publish
  *
- * Publishing happens with the page (it owns the area, the area its blocks).
+ * Publishing the page publishes its blocks (it owns the area, the area its
+ * blocks); "publish" publishes one block on its own, like Elemental's block menu.
  *
  * @extends Extension<AdminLight>
  */
@@ -101,6 +102,14 @@ class ElementalApiExtension extends Extension
             $area = $element->Parent();
             $element->doArchive();
             return $controller->json(['deleted' => (int) $element->ID]);
+        }
+        if ($do === 'publish') {
+            if (!$element->hasExtension(Versioned::class) || !$element->canPublish()) {
+                return $controller->json(['error' => 'No permission to publish this block'], 403);
+            }
+            $element->publishRecursive();
+            $element = BaseElement::get()->byID($element->ID);
+            return $controller->json(['message' => 'Published'] + $this->elementPayload($element));
         }
         if ($do === 'duplicate') {
             if (!$element->canCreate(null, ['Parent' => $element->Parent()])) {
@@ -193,6 +202,7 @@ class ElementalApiExtension extends Extension
             'state' => $state,
             'canEdit' => (bool) $element->canEdit(),
             'canDelete' => (bool) $element->canDelete(),
+            'canPublish' => $element->hasExtension(Versioned::class) && $element->canPublish(),
             // Field edited directly in the document flow (text blocks).
             'inline' => $element->config()->get('admin_light_inline') ?: null,
         ];

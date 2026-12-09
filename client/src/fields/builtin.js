@@ -7,7 +7,7 @@
  * Set "holder: false" on a component that renders its own label.
  */
 import { h, inject } from 'vue';
-import { boot, mapAdminLink, navigate, withLocale } from '../api.js';
+import { boot, get, mapAdminLink, navigate, withLocale } from '../api.js';
 import { icon } from '../icons.js';
 
 const common = {
@@ -433,23 +433,119 @@ export const PermissionCheckboxes = {
 
 /**
  * SiteTreeURLSegmentField: the segment with an edit button; editing shows the
- * segment input with OK and Cancel (the value changes on OK).
+ * segment input with OK and Cancel. OK takes the segment the server makes of
+ * the input (cleaned, unique among the siblings).
+ *
+ * A changed page name, like in the classic admin: the segment follows it while
+ * the page was never published and still has the default segment ("new-page");
+ * otherwise "Update from page name" offers it. Navigation label and meta title
+ * that equal the old name follow it too.
  */
 export const URLSegmentInput = {
   ...common,
   name: 'URLSegmentInput',
+  inject: {
+    form: { from: 'form', default: null },
+    record: { from: 'record', default: null },
+  },
   data() {
-    return { editing: false, draft: '' };
+    return { editing: false, draft: '', busy: false, error: '', fromTitle: false, lastTitle: null, timer: null };
+  },
+  created() {
+    this.lastTitle = this.form?.values?.Title ?? null;
+  },
+  beforeUnmount() {
+    clearTimeout(this.timer);
+  },
+  watch: {
+    'form.values.Title'(title) {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.titleChanged(title), 400);
+    },
+  },
+  computed: {
+    /** The page record (injected refs are unwrapped in the options API). */
+    page() {
+      return (this.record && 'id' in this.record ? this.record : this.record?.value) || null;
+    },
+    pageId() {
+      return this.page?.id || null;
+    },
+    /** The segment follows the page name (new page, never published). */
+    follows() {
+      const fallback = this.field.data?.defaultUrl;
+      return !!fallback && String(this.modelValue ?? '').startsWith(fallback) && !this.page?.isPublished;
+    },
   },
   methods: {
+    /** The server's segment for a text; null when there is none. */
+    async suggest(value) {
+      if (!this.pageId) {
+        return value.trim();
+      }
+      const data = await get(`/url-segment/${this.pageId}`, { value });
+      return data.value;
+    },
+    titleChanged(title) {
+      const old = this.lastTitle;
+      this.lastTitle = title;
+      if (!title || title === old || this.field.readOnly || this.field.disabled) {
+        return;
+      }
+      const values = this.form?.values;
+      ['MenuTitle', 'MetaTitle'].forEach((name) => {
+        if (values && name in values && values[name] === old) {
+          values[name] = title;
+        }
+      });
+      if (this.follows) {
+        this.updateFromTitle();
+      } else {
+        this.fromTitle = true;
+      }
+    },
+    async updateFromTitle() {
+      const title = this.form?.values?.Title;
+      if (!title) {
+        return;
+      }
+      try {
+        const value = await this.suggest(title);
+        if (value) {
+          this.$emit('update:modelValue', value);
+        }
+        this.fromTitle = false;
+      } catch {
+        // Kept: the segment stays as it is.
+      }
+    },
     start() {
       this.draft = this.modelValue ?? '';
+      this.error = '';
       this.editing = true;
       this.$nextTick(() => document.getElementById(this.field.id)?.focus());
     },
-    confirm() {
-      this.$emit('update:modelValue', this.draft.trim());
-      this.editing = false;
+    async confirm() {
+      if (this.busy) {
+        return;
+      }
+      if (!this.draft.trim()) {
+        this.error = 'Please enter a URL segment or click cancel';
+        return;
+      }
+      this.busy = true;
+      this.error = '';
+      try {
+        const value = await this.suggest(this.draft);
+        this.$emit('update:modelValue', value);
+        this.editing = false;
+        this.fromTitle = false;
+      } catch (e) {
+        this.error = e.message;
+        this.$nextTick(() => document.getElementById(this.field.id)?.focus());
+      } finally {
+        this.busy = false;
+      }
     },
   },
   render() {
@@ -457,16 +553,22 @@ export const URLSegmentInput = {
     const data = field.data || {};
     // prefix: base URL with the parent path.
     const live = `${data.prefix || ''}${this.modelValue ?? ''}`;
+    const editable = !(field.readOnly || field.disabled);
     if (!this.editing) {
       // The full path as tooltip (the page's links are in the editor's "View page" menu).
       return h('div', { class: 'al-urlsegment' }, [
         h('span', { class: 'al-urlsegment__segment', title: new URL(live, window.location.href).pathname }, this.modelValue || '/'),
-        field.readOnly || field.disabled ? null : h('button', {
+        editable ? h('button', {
           type: 'button',
           class: 'al-btn al-btn--small al-btn--icon-only',
           title: 'Edit URL segment',
           onClick: this.start,
-        }, [h('span', { class: 'al-icon-wrap', 'aria-hidden': 'true', innerHTML: icon('pencil') }), h('span', { class: 'al-visually-hidden' }, 'Edit')]),
+        }, [h('span', { class: 'al-icon-wrap', 'aria-hidden': 'true', innerHTML: icon('pencil') }), h('span', { class: 'al-visually-hidden' }, 'Edit')]) : null,
+        editable && this.fromTitle ? h('button', {
+          type: 'button',
+          class: 'al-btn al-btn--small al-urlsegment__update',
+          onClick: this.updateFromTitle,
+        }, 'Update from page name') : null,
       ]);
     }
     return h('div', { class: 'al-urlsegment' }, [
@@ -475,6 +577,8 @@ export const URLSegmentInput = {
         ...inputAttrs(this),
         class: 'al-input al-urlsegment__input',
         value: this.draft,
+        'aria-invalid': this.error ? 'true' : null,
+        'aria-describedby': this.error ? `${field.id}-error` : null,
         onInput: (event) => { this.draft = event.target.value; },
         onChange: (event) => { this.draft = event.target.value; },
         onKeydown: (event) => {
@@ -486,8 +590,9 @@ export const URLSegmentInput = {
           }
         },
       }),
-      h('button', { type: 'button', class: 'al-btn al-btn--small al-btn--primary', onClick: this.confirm }, 'OK'),
+      h('button', { type: 'button', class: 'al-btn al-btn--small al-btn--primary', disabled: this.busy, onClick: this.confirm }, 'OK'),
       h('button', { type: 'button', class: 'al-btn al-btn--small', onClick: () => { this.editing = false; } }, 'Cancel'),
+      this.error ? h('p', { id: `${field.id}-error`, class: 'al-message al-message--error', role: 'alert' }, this.error) : null,
       data.help ? h('p', { class: 'al-hint' }, data.help) : null,
     ]);
   },

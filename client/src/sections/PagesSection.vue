@@ -4,6 +4,7 @@ import { boot, get, pageLink, post, showToast, state } from '../api.js';
 import PageTree from '../components/PageTree.vue';
 import PageEditor from '../components/PageEditor.vue';
 import PreviewPane from '../components/PreviewPane.vue';
+import PreviewModeSwitch from '../components/PreviewModeSwitch.vue';
 import AddPageForm from '../components/AddPageForm.vue';
 import PageSearch from '../components/PageSearch.vue';
 import TreeMenu from '../components/TreeMenu.vue';
@@ -282,6 +283,7 @@ onBeforeUnmount(() => {
       <TreeMenu ref="treeMenu" @edit="open" @add="addHere" @duplicate="duplicate" @move="(id, direction) => tree?.moveBy(id, direction)" />
     </aside>
     <div class="al-work" :class="'is-preview-' + (state.currentId ? state.preview : 'off')">
+      <div class="al-work__panes">
       <div class="al-main">
         <AddPageForm v-if="adding" :key="addPreset.errors.length + addPreset.type" :parent-id="addParent" :record-type="addPreset.type" :errors="addPreset.errors" @created="created" @cancel="cancelAdd" />
         <PageEditor v-else-if="state.currentId" ref="editor" :id="state.currentId" @navigate="open" @saved="(node) => tree?.update(node)" />
@@ -292,6 +294,14 @@ onBeforeUnmount(() => {
         </template>
       </div>
       <PreviewPane v-if="state.currentId && state.preview !== 'off' && state.previewUrl" />
+      </div>
+      <!-- One bar under editor and preview: the page actions (PageEditor), the
+           preview's version switch (PreviewPane) and the preview modes. -->
+      <div v-show="state.currentId && !adding" class="al-workbar">
+        <div id="al-workbar-actions" class="al-workbar__actions"></div>
+        <div id="al-workbar-preview" class="al-workbar__preview"></div>
+        <PreviewModeSwitch />
+      </div>
     </div>
   </div>
 </template>

@@ -102,6 +102,11 @@ class PageEditorLayout
             if (!$field) {
                 continue;
             }
+            $tabPath = 'Root.' . $move['tab'];
+            // A move within its own tab only puts the field last (e.g. the blocks
+            // under the page's other fields); the tab keeps its title.
+            $ownTab = $fields->findTab($tabPath);
+            $sameTab = $ownTab && $this->findField($ownTab->getChildren(), (string) $name) === $field;
             $fields->removeByName((string) $name);
             if ($field instanceof ToggleCompositeField) {
                 $this->toggleTabs[$form][(string) $move['tab']] = true;
@@ -109,12 +114,14 @@ class PageEditorLayout
             $moved = !empty($move['unwrap']) && $field instanceof CompositeField
                 ? $field->getChildren()->toArray()
                 : [$field];
-            $tabPath = 'Root.' . $move['tab'];
             $fields->addFieldsToTab($tabPath, $moved);
             $tab = $fields->findTab($tabPath);
-            if ($tab && !empty($move['title'])) {
+            if (!$tab || $sameTab) {
+                continue;
+            }
+            if (!empty($move['title'])) {
                 $tab->setTitle($this->translate('MOVE_' . $move['tab'], (string) $move['title']));
-            } elseif ($tab && $field->Title() && $tab->Title() === $move['tab']) {
+            } elseif ($field->Title() && $tab->Title() === $move['tab']) {
                 // A new tab is titled after the field it holds ("Metadata").
                 $tab->setTitle((string) $field->Title());
             }
