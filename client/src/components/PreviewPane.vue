@@ -59,11 +59,12 @@ function onLoad() {
     return;
   }
   current.defaultView.scrollTo(0, scrollY);
+  markBlocks(current);
   const style = current.createElement('style');
   style.textContent = `
-    .element[id^="e"] { cursor: pointer; transition: outline-color .2s; outline: 2px solid transparent; outline-offset: 4px; }
-    .element[id^="e"]:hover { outline-color: rgba(11, 107, 203, .35); }
-    .element[id^="e"].admin-light-active { outline-color: rgba(11, 107, 203, .9); }
+    [data-al-block] { cursor: pointer; transition: outline-color .2s; outline: 2px solid transparent; outline-offset: 4px; }
+    [data-al-block]:hover { outline-color: rgba(11, 107, 203, .35); }
+    [data-al-block].admin-light-active { outline-color: rgba(11, 107, 203, .9); }
   `;
   current.head.append(style);
   // Clicks select the block in the editor; links do not navigate away.
@@ -72,9 +73,9 @@ function onLoad() {
     if (link) {
       event.preventDefault();
     }
-    const block = event.target.closest('.element[id^="e"]');
+    const block = event.target.closest('[data-al-block]');
     if (block) {
-      const id = Number(block.id.slice(1));
+      const id = Number(block.dataset.alBlock);
       highlight(id);
       state.blockFromPreview = { id, at: Date.now() };
     }
@@ -84,13 +85,32 @@ function onLoad() {
   }
 }
 
+/**
+ * Tags the blocks of the previewed page with data-al-block="ID": the element
+ * after each marker the server puts in the CMS preview (any theme), else
+ * Elemental's default holder (.element#e12) for pages rendered without them.
+ */
+function markBlocks(current) {
+  current.querySelectorAll('template[data-al-element]').forEach((marker) => {
+    const block = marker.nextElementSibling;
+    if (block) {
+      block.dataset.alBlock = marker.dataset.alElement;
+    }
+  });
+  current.querySelectorAll('.element[id^="e"]:not([data-al-block])').forEach((block) => {
+    if (/^e\d+$/.test(block.id)) {
+      block.dataset.alBlock = block.id.slice(1);
+    }
+  });
+}
+
 function highlight(id, scroll = false) {
   const current = doc();
   if (!current) {
     return;
   }
   current.querySelectorAll('.admin-light-active').forEach((element) => element.classList.remove('admin-light-active'));
-  const block = current.getElementById(`e${id}`);
+  const block = current.querySelector(`[data-al-block="${id}"]`);
   block?.classList.add('admin-light-active');
   if (scroll && block) {
     block.scrollIntoView({ behavior: 'smooth', block: 'center' });

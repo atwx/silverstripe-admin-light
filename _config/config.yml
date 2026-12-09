@@ -59,3 +59,6 @@ Atwx\AdminLight\Control\AdminLight:
 Atwx\AdminLight\Forms\SchemaBuilder:
   extensions:
     - Atwx\AdminLight\Elemental\ElementalSchemaExtension
+DNADesign\Elemental\Models\ElementalArea:
+  extensions:
+    - Atwx\AdminLight\Elemental\PreviewMarkerExtension

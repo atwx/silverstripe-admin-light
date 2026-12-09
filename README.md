@@ -177,12 +177,14 @@ App\Elements\TextElement:
 
 ### Preview
 
-"Split" / "Preview" in the top bar show the page's draft (`PreviewLink()?stage=Stage`, current
+"Split" / "Preview" in the bottom bar show the page's draft (`PreviewLink()?stage=Stage`, current
 locale) next to or instead of the editor, at desktop, tablet or mobile width (scaled to fit).
 It reloads after every save or block change and keeps its scroll position. Blocks are linked
-both ways via Elemental's anchors (`#e123`): working in a block scrolls the preview to it,
-clicking a block in the preview opens it in the editor. Links in the preview do not navigate.
-The iframe is same-origin, so this needs no script in the frontend.
+both ways: working in a block scrolls the preview to it, clicking a block in the preview opens
+it in the editor. Links in the preview do not navigate. In the preview (`?CMSPreview=1`) an
+empty `<template data-al-element="ID">` goes before every block's holder, so this works with
+any theme's `ElementHolder.ss` (one root element per block); the iframe is same-origin, so it
+needs no script in the frontend.
 
 Not yet: live preview of unsaved changes.
 
