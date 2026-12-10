@@ -1939,7 +1939,47 @@ class AdminLight extends Controller
                 'title' => $new->Title,
             ]);
         }
+        $this->uniqueLocalisedSegments($new, $withChildren);
         return $this->json(['id' => (int) $new->ID, 'toast' => $toast]);
+    }
+
+    /**
+     * With Fluent, duplicate() makes the URL segment unique only in the base
+     * table: the localised rows keep the original's segment, so the copy has
+     * the original's URL in those locales (its preview showed the original
+     * page) until it is saved there. Gives the copy, and with $withChildren its
+     * descendants, a unique segment in every locale it exists in.
+     */
+    private function uniqueLocalisedSegments(SiteTree $page, bool $withChildren): void
+    {
+        if (!class_exists(FluentState::class) || !$page->hasExtension(\TractorCow\Fluent\Extension\FluentExtension::class)) {
+            return;
+        }
+        $ids = [(int) $page->ID];
+        if ($withChildren) {
+            for ($parents = $ids; $parents;) {
+                $parents = SiteTree::get()->filter('ParentID', $parents)->column('ID');
+                $ids = array_merge($ids, $parents);
+            }
+        }
+        foreach (Locale::getLocales() as $locale) {
+            FluentState::singleton()->withState(function (FluentState $state) use ($locale, $ids): void {
+                $state->setLocale($locale->Locale);
+                foreach ($ids as $id) {
+                    $copy = SiteTree::get()->byID($id);
+                    if (!$copy || !$copy->existsInLocale($locale->Locale)) {
+                        continue;
+                    }
+                    $base = (string) $copy->URLSegment;
+                    for ($count = 2; !$copy->validURLSegment(); $count++) {
+                        $copy->URLSegment = $base . '-' . $count;
+                    }
+                    if ($copy->URLSegment !== $base) {
+                        $copy->write();
+                    }
+                }
+            });
+        }
     }
 
     protected function findPage(int $id): ?SiteTree
