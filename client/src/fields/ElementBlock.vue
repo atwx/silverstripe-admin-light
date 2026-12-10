@@ -192,13 +192,15 @@ onBeforeUnmount(() => unregister?.());
     <header class="al-block__head">
       <span
         v-if="editable"
-        class="al-block__handle font-icon-drag-handle"
+        class="al-block__handle"
         draggable="true"
         title="Drag to move"
         aria-hidden="true"
         @dragstart="emit('dragstart-handle', $event)"
+        v-html="icon('grip-vertical')"
       ></span>
-      <span class="al-block__icon" aria-hidden="true" v-html="classIcon(element.icon, { map: {}, fallback: 'layout-dashboard', tag: 'span' })"></span>
+      <!-- The type icon opens and closes the block too (pointer; the title button is the keyboard way). -->
+      <span class="al-block__icon" aria-hidden="true" @click="toggle" v-html="classIcon(element.icon, { map: {}, fallback: 'layout-dashboard', tag: 'span' })"></span>
       <button type="button" class="al-block__title" :aria-expanded="expanded" @click="toggle">
         <strong>{{ element.type }}</strong>
         <span v-if="element.title && !inlineName" class="al-block__name">{{ element.title }}</span>

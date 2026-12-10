@@ -4,6 +4,7 @@
  * entry to use another one. icon(name) returns the SVG markup, <AlIcon name> renders it.
  */
 import check from 'lucide-static/icons/check.svg?raw';
+import gripVertical from 'lucide-static/icons/grip-vertical.svg?raw';
 import save from 'lucide-static/icons/save.svg?raw';
 import rocket from 'lucide-static/icons/rocket.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
@@ -61,6 +62,7 @@ import fileSymlink from 'lucide-static/icons/file-symlink.svg?raw';
 
 const SOURCES = {
   'check': check,
+  'grip-vertical': gripVertical,
   'save': save,
   'rocket': rocket,
   'pencil': pencil,
